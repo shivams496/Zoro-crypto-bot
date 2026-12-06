@@ -395,8 +395,6 @@
 
   <header>
     <div class="logo">ZORO<span>/explain</span></div>
-    <div class="tag"><span class="live-dot"></span>Phase 4</div>
-    <div class="tag">SHAP</div>
   </header>
 
   <!-- API URL config -->
@@ -418,28 +416,14 @@
 
   <!-- Main output -->
   <div id="mainOutput">
-    <div class="status-msg">Select a symbol and click EXPLAIN to see why the bot made its last decision.</div>
+    <div class="status-msg">Select a symbol and click EXPLAIN to explain the current signal.</div>
   </div>
 
 </div>
 
 <script>
-const DEMO_DATA = {
-  "BNB-USD": {
-    symbol: "BNB-USD", direction: "SHORT", action: "SHORT", price: 673.42,
-    confidence: 85, rsi: 86.3, lstm_prob: 0.21, sentiment: -0.298,
-    human_explanation: "Bot SHORT BNB-USD at $673.42 [conf=85/100] because: RSI (43%: RSI overbought >70) · FinBERT Sentiment (31%: bearish news sentiment) · Bollinger Position (18%: near upper band)",
-    gates: ["RSI=86.3 overbought","SMC bearish structure","MACD bearish","BB overbought (0.94)","LSTM 21% bearish","FinBERT bearish (-0.298) -3pts"],
-    feature_contributions: [
-      { feature:"rsi_norm",    label:"RSI",                pct:43, description:"RSI overbought (>70)", bullish:false },
-      { feature:"sentiment",   label:"FinBERT Sentiment",  pct:31, description:"bearish news sentiment", bullish:false },
-      { feature:"bb_position", label:"Bollinger Position", pct:18, description:"near upper band (overbought)", bullish:false },
-      { feature:"trend",       label:"Trend (SMA)",        pct: 5, description:"downtrend (SMA20 < SMA50)", bullish:false },
-      { feature:"macd_norm",   label:"MACD",               pct: 3, description:"MACD bearish crossover", bullish:false },
-    ],
-    dominant_reason: "RSI overbought (>70)", method: "gate_analysis"
-  }
-};
+const htmlEntities = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => htmlEntities[char]);
 
 let activeSymbol = "BNB-USD";
 
@@ -459,36 +443,19 @@ async function fetchExplanation() {
   const base = document.getElementById('apiUrl').value.replace(/\/$/, '');
   const url  = `${base}/explain?symbol=${encodeURIComponent(activeSymbol)}`;
 
-  let data = null;
-
   try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const resp = await fetch(url, { signal: AbortSignal.timeout(45000) });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    data = await resp.json();
+    renderExplanation(await resp.json());
     document.getElementById('connStatus').textContent = '⬤ connected';
     document.getElementById('connStatus').style.color = 'var(--accent)';
-  } catch (e) {
-    // Fall back to demo data for offline preview
-    if (DEMO_DATA[activeSymbol]) {
-      data = DEMO_DATA[activeSymbol];
-      document.getElementById('connStatus').textContent = '⬤ demo mode';
-      document.getElementById('connStatus').style.color = 'var(--yellow)';
-    } else {
-      showError(`Cannot reach API at ${base}. Start with: uvicorn api:app --reload --port 8000`);
-      btn.disabled = false;
-      btn.textContent = 'EXPLAIN ↗';
-      return;
-    }
+  } catch {
+    document.getElementById('connStatus').textContent = '⬤ unavailable';
+    document.getElementById('mainOutput').textContent = 'No signal explanation is available. Check the API and market data.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'EXPLAIN ↗';
   }
-
-  renderExplanation(data);
-  btn.disabled = false;
-  btn.textContent = 'EXPLAIN ↗';
-}
-
-function showError(msg) {
-  document.getElementById('mainOutput').innerHTML =
-    `<div class="status-msg" style="color:var(--red)">${msg}</div>`;
 }
 
 function renderExplanation(d) {
@@ -501,29 +468,29 @@ function renderExplanation(d) {
     const color = f.bullish ? 'bullish' : 'bearish';
     return `
       <div class="feature-row" id="fr${i}">
-        <span class="feature-label">${f.label}</span>
-        <div class="bar-track"><div class="bar-fill ${color}" id="bar${i}" data-pct="${f.pct}"></div></div>
-        <span class="bar-pct">${f.pct}%</span>
-        <span class="feature-desc" style="grid-column:2/4; font-size:11px; color:var(--muted); padding-bottom:2px">${f.description}</span>
+        <span class="feature-label">${escapeHtml(f.label)}</span>
+        <div class="bar-track"><div class="bar-fill ${color}" id="bar${i}" data-pct="${Number(f.pct)}"></div></div>
+        <span class="bar-pct">${Number(f.pct)}%</span>
+        <span class="feature-desc" style="grid-column:2/4; font-size:11px; color:var(--muted); padding-bottom:2px">${escapeHtml(f.description)}</span>
       </div>`;
   }).join('');
 
   const gateChips = (d.gates || []).map(g => {
     const isNeg = g.includes('disagrees') || g.includes('-');
-    return `<div class="chip ${isNeg ? 'red' : 'green'}">${g}</div>`;
+    return `<div class="chip ${isNeg ? 'red' : 'green'}">${escapeHtml(g)}</div>`;
   }).join('');
 
   document.getElementById('mainOutput').innerHTML = `
     <div class="signal-card">
       <div class="metric">
         <label>Signal</label>
-        <div class="value ${dirClass}">${dirLabel}</div>
-        <div class="sub">${d.symbol}</div>
+        <div class="value ${dirClass}">${escapeHtml(dirLabel)}</div>
+        <div class="sub">${escapeHtml(d.symbol)}</div>
       </div>
       <div class="metric">
         <label>Price</label>
         <div class="value" style="font-size:22px">$${Number(d.price).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
-        <div class="sub">Confidence: ${d.confidence}/100</div>
+        <div class="sub">Confidence: ${Number(d.confidence)}/100</div>
       </div>
       <div class="metric">
         <label>Indicators</label>
@@ -533,11 +500,11 @@ function renderExplanation(d) {
     </div>
 
     <div class="explanation-box">
-      ${d.human_explanation || `Bot ${dirLabel} ${d.symbol} — see feature breakdown below.`}
+      ${escapeHtml(d.human_explanation || "")}
       <div style="margin-top:8px; font-size:11px; color:var(--muted)">Method: ${method}</div>
     </div>
 
-    <div class="section-title">Feature Importance</div>
+    <div class="section-title">Gate contributions</div>
     <div class="feature-list">${featureBars}</div>
 
     ${gateChips ? `
@@ -554,18 +521,12 @@ function renderExplanation(d) {
         const row = document.getElementById(`fr${i}`);
         const bar = document.getElementById(`bar${i}`);
         if (row) row.classList.add('visible');
-        if (bar) bar.style.width = f.pct + '%';
+        if (bar) bar.style.width = Number(f.pct) + '%';
       }, i * 80);
     });
   });
 }
 
-// Auto-fetch demo on load so it's not blank
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    renderExplanation(DEMO_DATA["BNB-USD"]);
-  }, 300);
-});
 </script>
 </body>
 </html>

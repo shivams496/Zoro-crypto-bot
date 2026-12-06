@@ -2,7 +2,7 @@ name: Regression checks
 on:
   pull_request:
   push:
-    branches: [fix/lstm-input-consistency]
+    branches: [main, fix/lstm-input-consistency]
 permissions:
   contents: read
 jobs:
@@ -12,8 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - run: python -m pip install numpy pandas yfinance gymnasium
-      - run: python -m compileall -q zoro gym_env.py train_rl_agent.py retrain_lstm.py api.py
-      - run: python -m unittest discover -s tests -p 'test_lstm_sequences.py'
-      - run: python -c "import numpy as np; import pandas as pd; from gym_env import ZoroCryptoEnv; df=pd.DataFrame({'close':np.linspace(100,120,600),'volume':np.ones(600)}); env=ZoroCryptoEnv(df); obs,_=env.reset(seed=42); assert env.observation_space.contains(obs); start=env.start_step; env.reset(seed=42); assert env.start_step==start; env.step(1); env.step(2); assert len(env.trade_returns)==1"
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt httpx==0.28.1
+      - run: python -m compileall -q zoro scripts gym_env.py train_rl_agent.py retrain_lstm.py api.py trader.py dashboard.py
+      - run: bash -n start.sh
+      - run: python -m unittest discover -s tests -v

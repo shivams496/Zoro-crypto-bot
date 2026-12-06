@@ -1,129 +1,122 @@
-"""
-zoro/data.py — Data fetching and technical indicator computation
+"""Hourly market data and causal technical features shared by all entry points."""
+from datetime import timedelta
+import logging
 
-Functions
----------
-fetch_crypto_data(symbol) → pd.DataFrame | None
-compute_indicators(df)    → pd.DataFrame
-"""
-from __future__ import annotations
-
-import warnings
 import numpy as np
 import pandas as pd
-import yfinance as yf
 
 from .config import config
 
-warnings.filterwarnings("ignore", category=FutureWarning)
+log = logging.getLogger(__name__)
+OHLCV = ["Open", "High", "Low", "Close", "Volume"]
+HOUR = pd.Timedelta(hours=1)
+PPO_FEATURES = (
+    "rsi_norm", "macd_norm", "bb_position", "trend", "volume_ratio",
+    "sentiment", "momentum_norm", "lstm_centred", "daily_return", "atr_norm",
+)
 
 
-# ── Public API ─────────────────────────────────────────────────────────────
+def normalize_hourly(raw: pd.DataFrame) -> pd.DataFrame:
+    """Normalize a single ticker's closed candles and retain its latest continuous run."""
+    bars = raw.copy()
+    if isinstance(bars.columns, pd.MultiIndex):
+        bars.columns = bars.columns.get_level_values(0)
+    if not bars.columns.is_unique:
+        raise ValueError("Expected exactly one ticker")
+    if not isinstance(bars.index, pd.DatetimeIndex):
+        raise ValueError("Expected hourly timestamp index")
+    bars.index = pd.to_datetime(bars.index, utc=True)
+    bars = bars.loc[~bars.index.duplicated(keep="last"), OHLCV].sort_index().astype(float)
+    bars = bars.loc[bars.index < pd.Timestamp.now(tz="UTC").floor("h")]
+    valid = (
+        np.isfinite(bars).all(axis=1)
+        & bars[OHLCV[:4]].gt(0).all(axis=1)
+        & bars["High"].ge(bars[["Open", "Close", "Low"]].max(axis=1))
+        & bars["Low"].le(bars[["Open", "Close"]].min(axis=1))
+        & bars["Volume"].ge(0)
+        & (bars.index == bars.index.floor("h"))
+    )
+    if len(bars) and not valid.iloc[-1]:
+        raise ValueError("Latest closed candle is invalid")
+    bars = bars.loc[valid]
+    gaps = np.flatnonzero(bars.index.to_series().diff().iloc[1:].ne(HOUR))
+    return bars.iloc[gaps[-1] + 1:] if len(gaps) else bars
+
+
+def download_hourly(symbol: str, period: str) -> pd.DataFrame:
+    import yfinance as yf
+
+    raw = yf.download(symbol, period=period, interval="1h", auto_adjust=False,
+                      progress=False, threads=False, timeout=10)
+    if raw.empty:
+        raise ValueError("Provider returned no candles")
+    return normalize_hourly(raw)
+
 
 def fetch_crypto_data(symbol: str) -> pd.DataFrame | None:
-    """
-    Download OHLCV data for *symbol* and attach all technical indicators.
-    Returns None if download fails or data is empty.
-    """
+    """Fetch recent closed candles and keep indicator warm-up rows for model parity."""
     try:
-        df = yf.download(
-            symbol,
-            period=config.PERIOD,
-            interval=config.INTERVAL,
-            auto_adjust=True,
-            progress=False,
-        )
-    except Exception as e:
-        print(f"[WARN] fetch_crypto_data({symbol}): download failed — {e}")
+        bars = download_hourly(symbol, config.PERIOD)
+        if len(bars) < 50 or pd.Timestamp.now(tz="UTC") - bars.index[-1] > timedelta(hours=3):
+            raise ValueError("Insufficient or stale hourly candles")
+        return compute_indicators(bars)
+    except Exception as exc:
+        log.warning("Market data unavailable for %s (%s)", symbol, type(exc).__name__)
         return None
-
-    # yfinance sometimes returns a MultiIndex on multi-ticker downloads
-    if hasattr(df.columns, "levels"):
-        df.columns = df.columns.get_level_values(0)
-
-    if df.empty:
-        print(f"[WARN] fetch_crypto_data({symbol}): empty dataframe returned")
-        return None
-
-    df = compute_indicators(df)
-    df.dropna(inplace=True)
-    return df
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Add RSI, MACD, Bollinger Bands, ATR, SMAs, Momentum, Volume_Ratio
-    to a OHLCV dataframe.  All columns added in-place; original df returned.
-    """
-    c = df["Close"]
-    v = df["Volume"]
+    """Add technical indicators in place using current and earlier bars only."""
+    close = df["Close"]
+    delta = close.diff()
+    gain = delta.clip(lower=0).rolling(14).mean()
+    loss = (-delta.clip(upper=0)).rolling(14).mean()
+    df["RSI"] = (100 * gain / (gain + loss)).mask((gain == 0) & (loss == 0), 50)
 
-    # RSI (14-period)
-    delta = c.diff()
-    gain  = delta.clip(lower=0).rolling(14).mean()
-    loss  = (-delta.clip(upper=0)).rolling(14).mean()
-    rs    = gain / loss.replace(0, np.nan)
-    df["RSI"] = 100 - (100 / (1 + rs))
-
-    # MACD (12 / 26 / 9)
-    ema12 = c.ewm(span=12, adjust=False).mean()
-    ema26 = c.ewm(span=26, adjust=False).mean()
-    df["MACD"]      = ema12 - ema26
+    df["MACD"] = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
     df["MACD_Signal"] = df["MACD"].ewm(span=9, adjust=False).mean()
     df["MACD_Hist"] = df["MACD"] - df["MACD_Signal"]
 
-    # Bollinger Bands (20-period, 2σ)
-    df["BB_Middle"] = c.rolling(20).mean()
-    bb_std          = c.rolling(20).std()
-    df["BB_Upper"]  = df["BB_Middle"] + 2 * bb_std
-    df["BB_Lower"]  = df["BB_Middle"] - 2 * bb_std
-    df["BB_Width"]  = (df["BB_Upper"] - df["BB_Lower"]) / df["BB_Middle"]
-    # 0 = at lower band, 1 = at upper band
-    df["BB_Position"] = (c - df["BB_Lower"]) / (df["BB_Upper"] - df["BB_Lower"] + 1e-9)
+    middle = close.rolling(20).mean()
+    band = 2 * close.rolling(20).std()
+    df["BB_Middle"] = df["SMA_20"] = middle
+    df["BB_Upper"] = middle + band
+    df["BB_Lower"] = middle - band
+    df["BB_Width"] = 2 * band / middle
+    df["BB_Position"] = ((close - df["BB_Lower"]) / (2 * band)).mask(band == 0, 0.5)
 
-    # ATR (14-period)
-    h, l, pc = df["High"], df["Low"], c.shift(1)
-    tr = pd.concat([h - l, (h - pc).abs(), (l - pc).abs()], axis=1).max(axis=1)
-    df["ATR"] = tr.rolling(14).mean()
-
-    # SMAs
-    df["SMA_20"] = c.rolling(20).mean()
-    df["SMA_50"] = c.rolling(50).mean()
-
-    # Momentum (12-period rate of change)
-    df["Momentum"] = c.pct_change(12)
-
-    # Volume vs 20-period average
-    vol_avg = v.rolling(20).mean()
-    df["Volume_Ratio"] = v / vol_avg.replace(0, np.nan)
-
-    # Daily return
-    df["Daily_Return"] = c.pct_change()
-
+    previous_close = close.shift()
+    ranges = pd.concat([
+        df["High"] - df["Low"],
+        (df["High"] - previous_close).abs(),
+        (df["Low"] - previous_close).abs(),
+    ], axis=1)
+    df["ATR"] = ranges.max(axis=1).rolling(14).mean()
+    df["SMA_50"] = close.rolling(50).mean()
+    df["Momentum"] = close.pct_change(12, fill_method=None)
+    volume_mean = df["Volume"].rolling(20).mean()
+    df["Volume_Ratio"] = (df["Volume"] / volume_mean).mask(volume_mean == 0, 1)
+    df["Daily_Return"] = close.pct_change(24, fill_method=None)
     return df
 
 
-# ── Scalar helpers used by rl_agent.py ────────────────────────────────────
+def ppo_market_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Shared ten-column PPO schema with neutral historical sentiment and LSTM slots."""
+    price = df["Close"]
+    features = pd.DataFrame({
+        "rsi_norm": (df["RSI"] - 50) / 50,
+        "macd_norm": df["MACD"] / price,
+        "bb_position": df["BB_Position"],
+        "trend": np.sign(df["SMA_20"] - df["SMA_50"]),
+        "volume_ratio": df["Volume_Ratio"] - 1,
+        "sentiment": 0.0,
+        "momentum_norm": df["Momentum"],
+        "lstm_centred": 0.0,
+        "daily_return": df["Daily_Return"],
+        "atr_norm": df["ATR"] / price,
+    }, index=df.index)
+    return features.loc[:, list(PPO_FEATURES)].clip(-3, 3).astype(np.float32)
+
 
 def latest_scalars(df: pd.DataFrame) -> dict:
-    """
-    Return the most recent bar as a dict of normalised floats for the
-    RL observation vector.  All values clipped to [-3, 3] after normalisation.
-    """
-    row = df.iloc[-1]
-    price = float(row["Close"])
-
-    def safe(val, default=0.0):
-        v = float(val) if pd.notna(val) else default
-        return float(np.clip(v, -3.0, 3.0))
-
-    return {
-        "rsi_norm":      safe((row["RSI"] - 50) / 50),
-        "macd_norm":     safe(row["MACD"] / price),
-        "bb_position":   safe(row["BB_Position"]),           # 0-1
-        "trend":         safe(1.0 if row["SMA_20"] > row["SMA_50"] else -1.0),
-        "volume_ratio":  safe(row["Volume_Ratio"] - 1.0),   # 0 = average
-        "momentum_norm": safe(row["Momentum"] / price),
-        "daily_return":  safe(row["Daily_Return"]),
-        "atr_norm":      safe(row["ATR"] / price),
-    }
+    return ppo_market_features(df.iloc[[-1]]).iloc[0].to_dict()

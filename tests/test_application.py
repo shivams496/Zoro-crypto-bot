@@ -1,0 +1,122 @@
+from datetime import datetime, timezone
+import io
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+import requests
+from sqlalchemy.exc import SQLAlchemyError
+from streamlit.testing.v1 import AppTest
+
+from api import app
+from trader import run_loop
+from zoro.alerts import send_telegram
+from zoro.data import compute_indicators
+from zoro.database import (
+    fetch_latest_signals, fetch_scan_watermarks, fetch_trades, get_engine, init_db, record_scan,
+)
+from zoro.signals import SignalResult
+
+from test_market_pipeline import candles
+
+
+class ApplicationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        db = Path(temporary.name) / "test.db"
+        log = Path(temporary.name) / "trades.json"
+        env = patch.dict(os.environ, {"DATABASE_URL": f"sqlite:///{db}", "ZORO_TRADE_LOG": str(log)})
+        env.start()
+        self.addCleanup(env.stop)
+        get_engine.cache_clear()
+
+        def dispose():
+            get_engine().dispose()
+            get_engine.cache_clear()
+
+        self.addCleanup(dispose)
+
+    def test_trader_restart_api_state_and_close(self):
+        client = TestClient(app)
+        bars = compute_indicators(candles())
+        result = SignalResult("BTC-USD", 100, 20, "LONG", 80, atr=2, stop_loss=97)
+
+        def one_scan(frame, signal):
+            stop = Event()
+            stop.wait = lambda _: stop.set()
+            with (patch("trader.config.COINS", {"BTC-USD": "BTCUSDT"}),
+                  patch("trader.fetch_crypto_data", return_value=frame),
+                  patch("trader.run_signal_engine", return_value=signal),
+                  patch("trader.send_telegram"), patch("trader.send_email")):
+                run_loop(stop)
+
+        with client:
+            self.assertEqual(client.get("/status").json()["scanner_status"], "awaiting_data")
+            one_scan(bars.iloc[:-1], result)
+            one_scan(bars.iloc[:-1], result)
+            self.assertIn("BTC-USD", fetch_scan_watermarks())
+            signal_data = client.get("/signal", params={"symbol": "BTC-USD"}).json()
+            self.assertEqual(len(signal_data), 1)
+            self.assertEqual(signal_data[0]["direction"], "LONG")
+            self.assertEqual(len(fetch_trades()), 1)
+            self.assertEqual(client.get("/status").json()["open_positions"], 1)
+
+            one_scan(bars, SignalResult("BTC-USD", 108, 55, "FLAT", 50))
+            trades = client.get("/trades", params={"limit": 1}).json()
+            self.assertEqual(trades[0]["action"], "CLOSE")
+            self.assertAlmostEqual(trades[0]["pnl"], 7.792)
+            self.assertEqual(client.get("/status").json()["open_positions"], 0)
+            summary = client.get("/backtest").json()["coins"][0]
+            self.assertAlmostEqual(summary["total_pnl"], trades[0]["pnl"])
+            self.assertEqual(summary["total_trades"], 1)
+
+    def test_failed_fill_rolls_back_candle_claim_and_signal(self):
+        init_db()
+        candle = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        signal = {"symbol": "BTC-USD", "timestamp": candle, "direction": "LONG", "confidence": 70}
+        invalid_fill = {"symbol": "BTC-USD", "timestamp": candle}
+        with self.assertRaises(SQLAlchemyError):
+            record_scan(signal, invalid_fill)
+        self.assertEqual(fetch_latest_signals(), [])
+        self.assertEqual(fetch_scan_watermarks(), {})
+        self.assertTrue(record_scan(signal))
+        self.assertFalse(record_scan(signal))
+        self.assertEqual(fetch_scan_watermarks(), {"BTC-USD": candle})
+
+    def test_read_only_explanation_and_errors(self):
+        bars = compute_indicators(candles())
+        with (TestClient(app) as client, patch("api.fetch_crypto_data", return_value=bars) as fetch,
+              patch("api.run_signal_engine", return_value=SignalResult("ETH-USD", 100, 50, "FLAT", 50))):
+            self.assertEqual(client.get("/explain", params={"symbol": "../bad"}).status_code, 404)
+            fetch.assert_not_called()
+            response = client.get("/explain", params={"symbol": "ETH-USD"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["feature_contributions"], [])
+            self.assertEqual(client.get("/trades", params={"limit": 900}).status_code, 422)
+            with patch("api.fetch_trades", side_effect=SQLAlchemyError("private detail")):
+                response = client.get("/trades")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private detail", response.text)
+
+    def test_alert_network_failure_never_logs_url_or_token(self):
+        out = io.StringIO()
+        with (patch("zoro.alerts.config.TELEGRAM_TOKEN", "redact-me"),
+              patch("zoro.alerts.config.TELEGRAM_CHAT_ID", "test-chat"),
+              patch("zoro.alerts.requests.post", side_effect=requests.ConnectionError("redact-me")),
+              patch("sys.stdout", out)):
+            self.assertFalse(send_telegram("test message"))
+        self.assertNotIn("redact-me", out.getvalue())
+
+    def test_dashboard_renders_with_and_without_market_data(self):
+        for bars in (None, compute_indicators(candles())):
+            with self.subTest(market_data=bars is not None):
+                with (patch("zoro.data.fetch_crypto_data", return_value=bars),
+                      patch("requests.get", side_effect=requests.ConnectionError)):
+                    page = AppTest.from_file("dashboard.py", default_timeout=20).run()
+                self.assertEqual(len(page.exception), 0, page.exception)
+                self.assertEqual(len(page.tabs), 6)

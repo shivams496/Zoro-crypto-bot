@@ -1,0 +1,8 @@
+-r requirements.txt
+# Install the CPU-only PyTorch wheel first on Linux (see README).
+torch==2.15.0
+tensorflow-cpu==2.20.0
+keras==3.16.0
+scikit-learn==1.8.0
+stable-baselines3==2.7.1
+transformers==5.26.0

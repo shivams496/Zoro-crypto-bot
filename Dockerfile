@@ -1,27 +1,20 @@
-# Dockerfile — ZORO bot + FastAPI (Phase 3)
-FROM python:3.11-slim
+FROM python:3.12-slim
 
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    TF_NUM_INTRAOP_THREADS=2 TF_NUM_INTEROP_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 
-# System dependencies (for psycopg2)
-RUN apt-get update && apt-get install -y \
-    gcc \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+ARG INSTALL_MODELS=0
+COPY requirements.txt requirements-models.txt ./
+RUN if [ "$INSTALL_MODELS" = "1" ]; then \
+      pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' && \
+      pip install --no-cache-dir -r requirements-models.txt; \
+    else pip install --no-cache-dir -r requirements.txt; fi
 
-# Install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-RUN pip uninstall -y tensorboard tensorboard-data-server tb-nightly || true
-RUN pip uninstall -y triton pytorch-triton || true
+RUN useradd --create-home --uid 1000 zoro && chown zoro:zoro /app
+COPY --chown=zoro:zoro . .
+RUN chmod +x start.sh && mkdir -p /app/data && chown zoro:zoro /app/data
+USER zoro
 
-# Copy all source files
-COPY . .
-
-# Make start script executable
-RUN chmod +x start.sh
-
-# FastAPI port
 EXPOSE 7860
-
 CMD ["./start.sh"]

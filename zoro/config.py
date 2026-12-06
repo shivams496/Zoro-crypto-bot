@@ -35,14 +35,16 @@ class Config:
     POSITION_SIZE_USD     = 100.0
 
     # ── LSTM ───────────────────────────────────────────────────────────────
-    LSTM_MODEL_PATH   = "lstm_model.h5"
+    LSTM_MODEL_PATH = os.getenv("ZORO_LSTM_MODEL")
     LSTM_SEQUENCE_LEN = 60
+    LSTM_HORIZON = 4
+    FEE_RATE = 0.001
     LSTM_FEATURES     = [
         "Close", "RSI", "MACD", "BB_Width", "ATR", "SMA_20", "Volume_Ratio"
     ]
 
     # ── RL agent ───────────────────────────────────────────────────────────
-    RL_AGENT_PATH = "zoro_ppo_agent"
+    RL_AGENT_PATH = os.getenv("ZORO_PPO_MODEL")
     RL_OBS_SIZE   = 10
 
     # ── Backtest ───────────────────────────────────────────────────────────
@@ -53,6 +55,8 @@ class Config:
     # ── Monitoring loop ────────────────────────────────────────────────────
     CHECK_INTERVAL_SEC = 60    # 1 minute between scans
     TIMEZONE = "Asia/Kolkata"
+
+    FINBERT_ENABLED = os.getenv("ZORO_FINBERT", "0") == "1"
 
     # ── Credentials (from .env) ────────────────────────────────────────────
     TELEGRAM_TOKEN   = os.getenv("TELEGRAM_TOKEN", "")

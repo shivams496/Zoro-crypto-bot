@@ -1,25 +1,26 @@
-#!/bin/bash
-# start.sh — runs FastAPI + trader in background, Streamlit dashboard in foreground
-set -e
-echo "[START] Launching ZORO Phase 4..."
+#!/usr/bin/env bash
+set -euo pipefail
 
-# FastAPI — internal only, dashboard.py talks to it via localhost:8000
-uvicorn api:app --host 0.0.0.0 --port 8000 &
-API_PID=$!
-echo "[START] FastAPI running (PID $API_PID) on :8000 (internal)"
-sleep 2
+api_pid=''
+trader_pid=''
+dashboard_pid=''
 
-# Trading loop — background, keeps writing to DB / trade log continuously
-python -X faulthandler trader.py &
-TRADER_PID=$!
-echo "[START] trader.py running (PID $TRADER_PID)"
+cleanup() {
+    for pid in "$api_pid" "$trader_pid" "$dashboard_pid"; do
+        if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi
+    done
+    wait || true
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM
 
-# Streamlit dashboard — FOREGROUND, on :7860 (the port Hugging Face routes to)
-echo "[START] Launching Streamlit dashboard on :7860 (public)"
-streamlit run dashboard.py \
-    --server.port 7860 \
-    --server.address 0.0.0.0 \
-    --server.headless true
+python -c 'from zoro.database import init_db; init_db()'
+uvicorn api:app --host "${ZORO_API_HOST:-127.0.0.1}" --port 8000 &
+api_pid=$!
+python trader.py &
+trader_pid=$!
+streamlit run dashboard.py --server.port 7860 --server.address 0.0.0.0 --server.headless true &
+dashboard_pid=$!
 
-# Clean up background processes if Streamlit exits
-kill $API_PID $TRADER_PID 2>/dev/null || true
+# Exit if any service fails so the container supervisor can restart the stack.
+wait -n "$api_pid" "$trader_pid" "$dashboard_pid"

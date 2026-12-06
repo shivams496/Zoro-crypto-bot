@@ -1,147 +1,143 @@
-"""
-database.py — PostgreSQL connection and trade log persistence
-
-All trade data goes here. Every trade is a row in the `trades` table.
-SQLAlchemy core (no ORM) — keeps it simple and fast.
-"""
-from __future__ import annotations
-
-import logging
+"""Shared SQLite/PostgreSQL storage for signal snapshots and paper trades."""
+from datetime import datetime, timezone
+from functools import lru_cache
 import os
-from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     Column, DateTime, Float, Integer, MetaData, String,
-    Table, Text, create_engine, text,
+    Table, bindparam, create_engine, func, select, text,
 )
-from sqlalchemy.engine import Engine
-
-log = logging.getLogger(__name__)
-
-# ── Engine (lazy singleton) ────────────────────────────────────────────────
-_engine: Optional[Engine] = None
 
 
-def get_engine() -> Engine:
-    global _engine
-    if _engine is None:
-        url = os.environ.get("DATABASE_URL", "sqlite:///zoro_live.db")
-        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-        _engine = create_engine(url, pool_pre_ping=True, future=True, connect_args=connect_args)
-    return _engine
+@lru_cache(maxsize=1)
+def get_engine():
+    url = os.environ.get("DATABASE_URL", "sqlite:///zoro_live.db")
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
 
-# ── Schema ─────────────────────────────────────────────────────────────────
 metadata = MetaData()
 
 trades_table = Table(
-    "trades",
-    metadata,
-    Column("id",             Integer, primary_key=True, autoincrement=True),
-    Column("timestamp",      DateTime(timezone=True), nullable=False),
-    Column("symbol",         String(20),  nullable=False),
-    Column("action",         String(10),  nullable=False),   # LONG / SHORT / CLOSE
-    Column("price",          Float,       nullable=False),
-    Column("qty",            Float,       nullable=False),
-    Column("position_value", Float,       nullable=True),
-    Column("stop_loss",      Float,       nullable=True),
-    Column("take_profit",    Float,       nullable=True),
-    Column("pnl",            Float,       nullable=True),    # NULL until CLOSE
-    Column("rsi",            Float,       nullable=True),
-    Column("confidence",     Integer,     nullable=True),
-    Column("direction",      String(10),  nullable=True),
-    Column("rl_signal",      String(10),  nullable=True),
-    Column("lstm_prob",      Float,       nullable=True),
-    Column("coin",           String(10),  nullable=True),    # ETH / BNB etc
+    "trades", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("timestamp", DateTime(timezone=True), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("action", String(10), nullable=False),
+    Column("price", Float, nullable=False),
+    Column("qty", Float, nullable=False),
+    Column("position_value", Float),
+    Column("stop_loss", Float),
+    Column("take_profit", Float),
+    Column("pnl", Float),
+    Column("rsi", Float),
+    Column("confidence", Integer),
+    Column("direction", String(10)),
+    Column("rl_signal", String(10)),
+    Column("lstm_prob", Float),
+    Column("coin", String(10)),
 )
 
 signals_table = Table(
-    "signals",
-    metadata,
-    Column("id",         Integer, primary_key=True, autoincrement=True),
-    Column("timestamp",  DateTime(timezone=True), nullable=False),
-    Column("symbol",     String(20),  nullable=False),
-    Column("direction",  String(10),  nullable=False),
-    Column("confidence", Integer,     nullable=False),
-    Column("rsi",        Float,       nullable=True),
-    Column("lstm_prob",  Float,       nullable=True),
-    Column("rl_signal",  String(10),  nullable=True),
-    Column("price",      Float,       nullable=True),
-    Column("actionable", String(5),   nullable=True),        # "true" / "false"
+    "signals", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("timestamp", DateTime(timezone=True), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("direction", String(10), nullable=False),
+    Column("confidence", Integer, nullable=False),
+    Column("rsi", Float),
+    Column("lstm_prob", Float),
+    Column("rl_signal", String(10)),
+    Column("price", Float),
+    Column("actionable", String(5)),
+)
+
+scan_candles = Table(
+    "scan_candles", metadata,
+    Column("symbol", String(20), primary_key=True),
+    Column("timestamp", DateTime(timezone=True), primary_key=True),
 )
 
 
-def init_db() -> None:
-    """Create tables if they don't exist. Safe to call on every startup."""
+def init_db():
     engine = get_engine()
-    try:
-        metadata.create_all(engine)
-        log.info("[DB] Tables ready (trades, signals)")
-    except Exception as e:
-        log.warning(f"[DB] Could not create tables: {e} — running without DB")
+    with engine.begin() as conn:
+        # Serialize startup across the API and scanner before create_all's checks.
+        if conn.dialect.name == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(879625322)"))
+        elif conn.dialect.name == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        metadata.create_all(conn)
+        conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_trades_symbol_ts ON trades (symbol, timestamp DESC)")
+        conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_signals_symbol_ts ON signals (symbol, timestamp DESC)")
 
 
-def insert_trade(trade: dict) -> None:
-    """Insert one row into the trades table. Silently skips on DB error."""
-    engine = get_engine()
-    try:
-        with engine.begin() as conn:
+def record_scan(signal: dict, trade: dict | None = None):
+    """Commit one signal and its paper fill per symbol and candle."""
+    with get_engine().begin() as conn:
+        claim = conn.execute(text("""
+            INSERT INTO scan_candles (symbol, timestamp) VALUES (:symbol, :timestamp)
+            ON CONFLICT (symbol, timestamp) DO NOTHING
+        """).bindparams(bindparam("symbol", type_=String),
+                        bindparam("timestamp", type_=DateTime(timezone=True))), {
+            "symbol": signal["symbol"], "timestamp": signal["timestamp"],
+        })
+        if claim.rowcount == 0:
+            return False
+        conn.execute(signals_table.insert().values(**signal))
+        if trade is not None:
             conn.execute(trades_table.insert().values(**trade))
-    except Exception as e:
-        log.warning(f"[DB] insert_trade failed: {e}")
+    return True
 
 
-def insert_signal(signal: dict) -> None:
-    """Insert one row into the signals table. Silently skips on DB error."""
-    engine = get_engine()
-    try:
-        with engine.begin() as conn:
-            conn.execute(signals_table.insert().values(**signal))
-    except Exception as e:
-        log.warning(f"[DB] insert_signal failed: {e}")
+def fetch_scan_watermarks():
+    query = select(scan_candles.c.symbol, func.max(scan_candles.c.timestamp)).group_by(scan_candles.c.symbol)
+    with get_engine().connect() as conn:
+        return {symbol: as_utc(timestamp) for symbol, timestamp in conn.execute(query)}
 
 
 def fetch_trades(symbol: str | None = None, limit: int = 100) -> list[dict]:
-    """Return recent trades, optionally filtered by symbol."""
-    engine = get_engine()
-    try:
-        with engine.connect() as conn:
-            query = trades_table.select().order_by(
-                trades_table.c.timestamp.desc()
-            ).limit(limit)
-            if symbol:
-                query = query.where(trades_table.c.symbol == symbol)
-            rows = conn.execute(query).mappings().all()
-            return [dict(r) for r in rows]
-    except Exception as e:
-        log.warning(f"[DB] fetch_trades failed: {e}")
-        return []
+    query = select(trades_table).order_by(trades_table.c.timestamp.desc(), trades_table.c.id.desc()).limit(limit)
+    if symbol:
+        query = query.where(trades_table.c.symbol == symbol)
+    with get_engine().connect() as conn:
+        return [dict(row) for row in conn.execute(query).mappings()]
 
 
 def fetch_pnl_summary() -> list[dict]:
-    """P&L per coin — total pnl, trade count, win rate."""
-    engine = get_engine()
-    try:
-        sql = text("""
-            SELECT
-                coin,
-                COUNT(*)                                                  AS total_trades,
-                ROUND(SUM(pnl), 4)                                        AS total_pnl,
-                ROUND(AVG(pnl), 4)                                        AS avg_pnl,
-                ROUND(
-                    100.0 * SUM(CASE WHEN pnl > 0 THEN 1 ELSE 0 END)
-                    / NULLIF(SUM(CASE WHEN pnl IS NOT NULL THEN 1 ELSE 0 END), 0),
-                    1
-                )                                                         AS win_rate_pct
-            FROM trades
-            WHERE action = 'CLOSE'
-            GROUP BY coin
-            ORDER BY total_pnl DESC
-        """)
-        with engine.connect() as conn:
-            rows = conn.execute(sql).mappings().all()
-            return [dict(r) for r in rows]
-    except Exception as e:
-        log.warning(f"[DB] fetch_pnl_summary failed: {e}")
-        return []
+    sql = text("""
+        SELECT coin, COUNT(*) AS total_trades, SUM(pnl) AS total_pnl,
+               AVG(pnl) AS avg_pnl,
+               100.0 * SUM(CASE WHEN pnl > 0 THEN 1 ELSE 0 END) / COUNT(*) AS win_rate_pct
+        FROM trades
+        WHERE action = 'CLOSE' AND pnl IS NOT NULL
+        GROUP BY coin ORDER BY total_pnl DESC
+    """)
+    with get_engine().connect() as conn:
+        return [dict(row) for row in conn.execute(sql).mappings()]
+
+
+def _latest_rows(table, condition):
+    cols = table.c
+    rank = func.row_number().over(partition_by=cols.symbol,
+                                  order_by=(cols.timestamp.desc(), cols.id.desc())).label("rank")
+    ranked = select(table, rank).where(condition).subquery()
+    query = select(*(ranked.c[col.name] for col in cols)).where(ranked.c.rank == 1).order_by(ranked.c.symbol)
+    with get_engine().connect() as conn:
+        return [dict(row) for row in conn.execute(query).mappings()]
+
+
+def fetch_latest_signals(symbol: str | None = None):
+    condition = signals_table.c.symbol == symbol if symbol else True
+    return _latest_rows(signals_table, condition)
+
+
+def fetch_open_positions():
+    cols = trades_table.c
+    latest = _latest_rows(trades_table, (cols.take_profit.is_not(None)) | (cols.action == "CLOSE"))
+    return {row["symbol"]: row for row in latest if row["action"] in ("LONG", "SHORT")}
+
+
+def as_utc(timestamp: datetime) -> datetime:
+    return timestamp.replace(tzinfo=timezone.utc) if timestamp.tzinfo is None else timestamp.astimezone(timezone.utc)

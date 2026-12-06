@@ -33,11 +33,11 @@ def send_telegram(message: str) -> bool:
             timeout=10,
         )
         if not resp.ok:
-            print(f"[WARN] alerts.send_telegram: HTTP {resp.status_code} — {resp.text[:200]}")
+            print(f"[WARN] alerts.send_telegram: HTTP {resp.status_code}")
             return False
         return True
     except requests.RequestException as e:
-        print(f"[WARN] alerts.send_telegram: request failed — {e}")
+        print(f"[WARN] alerts.send_telegram: request failed ({type(e).__name__})")
         return False
 
 
@@ -61,7 +61,7 @@ def send_email(subject: str, body: str) -> bool:
         msg["To"]      = receiver
         msg.attach(MIMEText(body, "plain"))
 
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
             server.login(sender, password)
             server.sendmail(sender, receiver, msg.as_string())
         return True
@@ -69,7 +69,7 @@ def send_email(subject: str, body: str) -> bool:
         print("[WARN] alerts.send_email: authentication failed — check GMAIL_APP_PASSWORD in .env")
         return False
     except Exception as e:
-        print(f"[WARN] alerts.send_email: {e}")
+        print(f"[WARN] alerts.send_email: delivery failed ({type(e).__name__})")
         return False
 
 

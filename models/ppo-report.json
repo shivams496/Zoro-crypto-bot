@@ -1,0 +1,415 @@
+{
+  "seed": 42,
+  "requested_steps": 100000,
+  "steps": 101120,
+  "requested_fold_steps": 30000,
+  "features": [
+    "rsi_norm",
+    "macd_norm",
+    "bb_position",
+    "trend",
+    "volume_ratio",
+    "sentiment",
+    "momentum_norm",
+    "lstm_centred",
+    "daily_return",
+    "atr_norm"
+  ],
+  "fee_per_side": 0.001,
+  "source_files": {
+    "ETH-USD": "ETH-USD.csv sha256=34739783c02a5a475c178f30a7197870510001c3fcb5b6e51387b7164cb1627a",
+    "BTC-USD": "BTC-USD.csv sha256=18371b0de8699ea7ee80757abcb6b810ec231d8cb1b43ac7142978ef592f9767",
+    "SOL-USD": "SOL-USD.csv sha256=856e4839f5cbf378d410d1e045625a4ae776b49d4883536cba1f0c9f8fd94b67",
+    "BNB-USD": "BNB-USD.csv sha256=5a6eaec98fe8d05cf2f6f742cbb809e958d175a552bb95d1171418858ee971b3",
+    "ADA-USD": "ADA-USD.csv sha256=0b411b5669e563c61a847a27a2036fc0e256554b8aacdf402f543567ae6fdda4"
+  },
+  "walk_forward": [
+    {
+      "train": {
+        "start": "2025-01-03T01:00:00+00:00",
+        "end": "2025-04-02T11:00:00+00:00",
+        "bars_per_coin": 2147
+      },
+      "validation": {
+        "start": "2025-04-02T12:00:00+00:00",
+        "end": "2025-04-29T07:00:00+00:00",
+        "bars_per_coin": 644
+      },
+      "steps": 30720,
+      "metrics": {
+        "ETH-USD": {
+          "ppo": {
+            "total_return": 0.1628913242057184,
+            "max_drawdown": -0.1611905229228061,
+            "hourly_sharpe_annualized": 3.3265715922129715,
+            "closed_trades": 17,
+            "win_rate": 0.5294117647058824
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": -0.028768108834779316,
+            "max_drawdown": -0.25773627350963924,
+            "hourly_sharpe_annualized": -0.01170983414249512,
+            "closed_trades": 1,
+            "win_rate": 0.0
+          }
+        },
+        "BTC-USD": {
+          "ppo": {
+            "total_return": 0.13469842374209162,
+            "max_drawdown": -0.0930282547356518,
+            "hourly_sharpe_annualized": 4.420432671583899,
+            "closed_trades": 14,
+            "win_rate": 0.6428571428571429
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.11379048601428399,
+            "max_drawdown": -0.14075856731703762,
+            "hourly_sharpe_annualized": 2.98752877943581,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "SOL-USD": {
+          "ppo": {
+            "total_return": 0.1583233831284252,
+            "max_drawdown": -0.16579991341200928,
+            "hourly_sharpe_annualized": 3.063108285856492,
+            "closed_trades": 15,
+            "win_rate": 0.6666666666666666
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.17354386604533611,
+            "max_drawdown": -0.26089933805067334,
+            "hourly_sharpe_annualized": 2.6901015487220414,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "BNB-USD": {
+          "ppo": {
+            "total_return": -0.016250645384716544,
+            "max_drawdown": -0.11728001536407429,
+            "hourly_sharpe_annualized": -0.42807741226065654,
+            "closed_trades": 12,
+            "win_rate": 0.5
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.011185180445005605,
+            "max_drawdown": -0.14127164208553256,
+            "hourly_sharpe_annualized": 0.562825996177957,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "ADA-USD": {
+          "ppo": {
+            "total_return": 0.13138990521398508,
+            "max_drawdown": -0.18619724718744268,
+            "hourly_sharpe_annualized": 2.6242057378347496,
+            "closed_trades": 12,
+            "win_rate": 0.5833333333333334
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.03704117924390582,
+            "max_drawdown": -0.25440624097081777,
+            "hourly_sharpe_annualized": 0.992083791839245,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        }
+      }
+    },
+    {
+      "train": {
+        "start": "2025-01-03T01:00:00+00:00",
+        "end": "2025-04-29T07:00:00+00:00",
+        "bars_per_coin": 2791
+      },
+      "validation": {
+        "start": "2025-04-29T08:00:00+00:00",
+        "end": "2025-06-04T02:00:00+00:00",
+        "bars_per_coin": 859
+      },
+      "steps": 30720,
+      "metrics": {
+        "ETH-USD": {
+          "ppo": {
+            "total_return": 0.13076503626165858,
+            "max_drawdown": -0.17835883362328142,
+            "hourly_sharpe_annualized": 2.38245455895242,
+            "closed_trades": 10,
+            "win_rate": 0.2
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.42264878895067426,
+            "max_drawdown": -0.12712175548031301,
+            "hourly_sharpe_annualized": 5.368799400858439,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "BTC-USD": {
+          "ppo": {
+            "total_return": 0.02442823656486648,
+            "max_drawdown": -0.0650085577298225,
+            "hourly_sharpe_annualized": 0.9685528566021779,
+            "closed_trades": 10,
+            "win_rate": 0.4
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.10770663957859217,
+            "max_drawdown": -0.07685583683214403,
+            "hourly_sharpe_annualized": 3.035789112513086,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "SOL-USD": {
+          "ppo": {
+            "total_return": -0.06416825747044097,
+            "max_drawdown": -0.2087841621324783,
+            "hourly_sharpe_annualized": -0.9699396902905871,
+            "closed_trades": 9,
+            "win_rate": 0.2222222222222222
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.04298189157514076,
+            "max_drawdown": -0.1913401841147505,
+            "hourly_sharpe_annualized": 0.9591480963892867,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "BNB-USD": {
+          "ppo": {
+            "total_return": -0.0017510925903196917,
+            "max_drawdown": -0.13612886064258511,
+            "hourly_sharpe_annualized": 0.09318771851124522,
+            "closed_trades": 11,
+            "win_rate": 0.45454545454545453
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": 0.09373660484242374,
+            "max_drawdown": -0.07974444605779007,
+            "hourly_sharpe_annualized": 2.5967648588860084,
+            "closed_trades": 1,
+            "win_rate": 1.0
+          }
+        },
+        "ADA-USD": {
+          "ppo": {
+            "total_return": -0.03319290770498984,
+            "max_drawdown": -0.1955537446147293,
+            "hourly_sharpe_annualized": -0.33513844869699017,
+            "closed_trades": 11,
+            "win_rate": 0.18181818181818182
+          },
+          "cash": {
+            "total_return": 0.0,
+            "max_drawdown": 0.0,
+            "hourly_sharpe_annualized": null,
+            "closed_trades": 0,
+            "win_rate": null
+          },
+          "buy_hold": {
+            "total_return": -0.02858623920358938,
+            "max_drawdown": -0.22270793950850654,
+            "hourly_sharpe_annualized": 0.025333275851383074,
+            "closed_trades": 1,
+            "win_rate": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "train": {
+    "start": "2025-01-03T01:00:00+00:00",
+    "end": "2025-06-04T02:00:00+00:00",
+    "bars_per_coin": 3650
+  },
+  "test": {
+    "start": "2025-06-04T03:00:00+00:00",
+    "end": "2025-06-30T23:00:00+00:00",
+    "bars_per_coin": 645
+  },
+  "test_by_coin": {
+    "ETH-USD": {
+      "ppo": {
+        "total_return": -0.06143500272475866,
+        "max_drawdown": -0.15089872140357852,
+        "hourly_sharpe_annualized": -1.4298356952244957,
+        "closed_trades": 7,
+        "win_rate": 0.5714285714285714
+      },
+      "cash": {
+        "total_return": 0.0,
+        "max_drawdown": 0.0,
+        "hourly_sharpe_annualized": null,
+        "closed_trades": 0,
+        "win_rate": null
+      },
+      "buy_hold": {
+        "total_return": -0.05608623440478866,
+        "max_drawdown": -0.24151772480775602,
+        "hourly_sharpe_annualized": -0.8449474794558243,
+        "closed_trades": 1,
+        "win_rate": 0.0
+      }
+    },
+    "BTC-USD": {
+      "ppo": {
+        "total_return": -0.02895003895455417,
+        "max_drawdown": -0.06942887148821208,
+        "hourly_sharpe_annualized": -1.4460057718148356,
+        "closed_trades": 8,
+        "win_rate": 0.5
+      },
+      "cash": {
+        "total_return": 0.0,
+        "max_drawdown": 0.0,
+        "hourly_sharpe_annualized": null,
+        "closed_trades": 0,
+        "win_rate": null
+      },
+      "buy_hold": {
+        "total_return": 0.01339143343594329,
+        "max_drawdown": -0.10330186365120675,
+        "hourly_sharpe_annualized": 0.7138753084275837,
+        "closed_trades": 1,
+        "win_rate": 1.0
+      }
+    },
+    "SOL-USD": {
+      "ppo": {
+        "total_return": -0.09046433355380978,
+        "max_drawdown": -0.14758895450875587,
+        "hourly_sharpe_annualized": -2.0859746877612393,
+        "closed_trades": 6,
+        "win_rate": 0.16666666666666666
+      },
+      "cash": {
+        "total_return": 0.0,
+        "max_drawdown": 0.0,
+        "hourly_sharpe_annualized": null,
+        "closed_trades": 0,
+        "win_rate": null
+      },
+      "buy_hold": {
+        "total_return": -0.013217507760107217,
+        "max_drawdown": -0.23143608752839873,
+        "hourly_sharpe_annualized": 0.11820828596664623,
+        "closed_trades": 1,
+        "win_rate": 0.0
+      }
+    },
+    "BNB-USD": {
+      "ppo": {
+        "total_return": -0.061390162478768606,
+        "max_drawdown": -0.10126286737885282,
+        "hourly_sharpe_annualized": -3.2980307797163895,
+        "closed_trades": 5,
+        "win_rate": 0.2
+      },
+      "cash": {
+        "total_return": 0.0,
+        "max_drawdown": 0.0,
+        "hourly_sharpe_annualized": null,
+        "closed_trades": 0,
+        "win_rate": null
+      },
+      "buy_hold": {
+        "total_return": -0.019184547059439616,
+        "max_drawdown": -0.1009339133791628,
+        "hourly_sharpe_annualized": -0.7100799702244399,
+        "closed_trades": 1,
+        "win_rate": 0.0
+      }
+    },
+    "ADA-USD": {
+      "ppo": {
+        "total_return": -0.18493702880351348,
+        "max_drawdown": -0.2341439600279719,
+        "hourly_sharpe_annualized": -4.89087373892434,
+        "closed_trades": 5,
+        "win_rate": 0.0
+      },
+      "cash": {
+        "total_return": 0.0,
+        "max_drawdown": 0.0,
+        "hourly_sharpe_annualized": null,
+        "closed_trades": 0,
+        "win_rate": null
+      },
+      "buy_hold": {
+        "total_return": -0.17916318499353157,
+        "max_drawdown": -0.2802311184482046,
+        "hourly_sharpe_annualized": -3.4764956054214755,
+        "closed_trades": 1,
+        "win_rate": 0.0
+      }
+    }
+  }
+}

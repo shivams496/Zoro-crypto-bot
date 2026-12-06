@@ -1,51 +1,15 @@
-# ZORO — Crypto AI Trading Bot
-# Requirements · Upgrade H Complete
-# Install: pip install -r requirements.txt
-
-# ── Core Data & Finance ───────────────────────────────────────────────────────
-yfinance==1.4.0
-pandas==2.3.3
-numpy==2.4.6
-python-binance==1.0.36
-feedparser==6.0.12
-
-# ── Technical Indicators & Backtesting ───────────────────────────────────────
-vectorbt==1.0.0
-scipy==1.17.1
-scikit-learn==1.8.0
-
-# ── AI / ML ───────────────────────────────────────────────────────────────────
-tensorflow==2.21.0
-keras==3.14.1
-torch==2.12.0
-stable_baselines3==2.8.0
+# Core application, historical simulations, and feature regression tests.
+numpy==2.3.5
+pandas==2.2.3
+yfinance==0.2.66
 gymnasium==1.2.3
-
-# ── NLP / Sentiment ───────────────────────────────────────────────────────────
-transformers==5.9.0
-vaderSentiment==3.3.2
-beautifulsoup4==4.14.3
-
-# ── Explainability ────────────────────────────────────────────────────────────
-# shap  # install separately: pip install shap
-
-# ── Backend / API ─────────────────────────────────────────────────────────────
-fastapi==0.136.3
-uvicorn==0.48.0
+fastapi==0.124.4
+uvicorn==0.38.0
 SQLAlchemy==2.0.50
-psycopg2-binary==2.9.12
-python-multipart==0.0.29
-
-# ── Dashboard ────────────────────────────────────────────────────────────────
-streamlit==1.62.0
+psycopg2-binary==2.9.11
+streamlit==1.52.2
 streamlit-autorefresh==1.0.1
-plotly==6.7.0
-
-# ── Alerts ───────────────────────────────────────────────────────────────────
-requests==2.32.5
-
-# ── Utilities ────────────────────────────────────────────────────────────────
-python-dotenv==1.2.2
-pytz==2026.2
-schedule==1.2.2
-huggingface_hub==1.17.0
+plotly==6.5.0
+requests==2.34.2
+python-dotenv==1.2.1
+feedparser==6.0.12
