@@ -11,13 +11,13 @@ import os
 from html import escape
 from pathlib import Path
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from zoro.backtest import run_backtest
 from zoro.config import config
-from zoro.data import PPO_FEATURES, fetch_crypto_data
+from zoro.data import HOUR, PPO_FEATURES, fetch_crypto_data
 from zoro.signals import run_signal_engine
 
 # NOTE: the live trading scanner runs as its own separate process (trader.py,
@@ -93,14 +93,6 @@ body::before {
     font-family: 'Share Tech Mono', monospace;
     font-size: 0.72rem; color: var(--muted); letter-spacing: 3px;
 }
-.live-badge {
-    display: flex; align-items: center; gap: 6px;
-    background: #0a1a0d; border: 1px solid #1a3d1a;
-    padding: 4px 12px; border-radius: 2px;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.7rem; color: var(--green);
-    letter-spacing: 2px;
-}
 .live-dot {
     width: 7px; height: 7px; background: var(--green);
     border-radius: 50%; animation: pulse 1.5s infinite;
@@ -108,12 +100,12 @@ body::before {
 }
 @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
 .header-right { margin-left: auto; text-align: right; }
-.phase-tag {
+.source-tag {
     font-family: 'Share Tech Mono', monospace;
     font-size: 0.68rem; color: var(--gold);
     letter-spacing: 2px; display: block;
 }
-.testnet-tag {
+.time-tag {
     font-family: 'Share Tech Mono', monospace;
     font-size: 0.65rem; color: var(--muted);
     letter-spacing: 1px;
@@ -252,7 +244,6 @@ tbody tr:nth-child(even) td { background: var(--bg2) !important; }
 .block-container { padding-top: 0 !important; max-width: 100% !important; }
 ::-webkit-scrollbar { width: 3px; }
 ::-webkit-scrollbar-thumb { background: var(--brand2); }
-div[data-testid="stMetric"] { display: none; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -262,7 +253,6 @@ def fetch_data(symbol: str):
     return fetch_crypto_data(symbol)
 
 
-@st.cache_data(ttl=3600)
 def historical_backtests(symbol):
     return [run_backtest(symbol, strategy) for strategy in ("rsi", "buy_hold")]
 
@@ -307,9 +297,8 @@ def api_trades(limit=50):
         pass
     return [], False
 
-@st.cache_data(ttl=180)
 def api_explain(symbol="BNB-USD"):
-    """Request a fresh signal, caching the response for three minutes."""
+    """Request a fresh signal when the user asks to see an explanation."""
     try:
         r = _req.get(f"{API_BASE}/explain", params={"symbol": symbol}, timeout=45)
         if r.ok: return r.json()
@@ -343,17 +332,16 @@ def plotly_base(h=380):
 # ══════════════════════════════════════════════════════════════════════════════
 # HEADER
 # ══════════════════════════════════════════════════════════════════════════════
-now = datetime.now().strftime("%H:%M:%S  %d/%m/%Y")
+now = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
 st.markdown(f"""
 <div class="zoro-header">
     <div>
         <div class="zoro-logo">⚔ ZORO</div>
-        <div class="zoro-sub">KATANA TERMINAL &nbsp;·&nbsp; RL + LSTM + FINBERT &nbsp;·&nbsp; 5-COIN PAPER TRADER</div>
+        <div class="zoro-sub">CRYPTO PAPER TRADER</div>
     </div>
-    <div class="live-badge"><span class="live-dot"></span>LIVE</div>
     <div class="header-right">
-        <span class="phase-tag">PHASE 4 COMPLETE</span>
-        <span class="testnet-tag">BINANCE TESTNET &nbsp;·&nbsp; {now} IST</span>
+        <span class="source-tag">YAHOO FINANCE · HOURLY CANDLES</span>
+        <span class="time-tag">{now}</span>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -372,35 +360,29 @@ with st.sidebar:
                     font-size:0.68rem;color:#444">
                     <span style="color:#5FD98F">●</span> Refreshing every 60s
                     </div>""", unsafe_allow_html=True)
-    st.markdown("---")
-    st.markdown("""<div style="font-family:'Share Tech Mono',monospace;
-                font-size:0.65rem;color:#333;line-height:1.8">
-                python trader.py<br>
-                uvicorn api:app --port 8000<br>
-                streamlit run dashboard.py
-                </div>""", unsafe_allow_html=True)
 
 # ── RSI Alert banner — shows whichever coin is in signal zone ─────────────────
-all_data = {}
-for _sym in COINS:
-    _df = fetch_data(_sym)
-    all_data[_sym] = _df
+all_data = {symbol: fetch_data(symbol) for symbol in COINS}
+available_data = {symbol: frame for symbol, frame in all_data.items() if frame is not None and len(frame) >= 2}
+default_market = config.PRIMARY_COIN if config.PRIMARY_COIN in available_data else next(iter(available_data), next(iter(COINS)))
+bot_status = api_status()
+recent_trades, trades_live = api_trades(limit=20)
+
 
 _alert_coins = []
 for _sym, _ticker in COINS.items():
     _df = all_data.get(_sym)
-    if _df is not None and not _df.empty:
+    if _sym in available_data:
         _rsi = float(_df["RSI"].iloc[-1])
-        _price = float(_df["Close"].iloc[-1])
-        if _rsi > 75:
-            _alert_coins.append((_ticker, _rsi, _price, "SHORT", "#C1554A", "🔴"))
-        elif _rsi < 25:
-            _alert_coins.append((_ticker, _rsi, _price, "LONG", "#5FD98F", "🟢"))
+        if _rsi > config.RSI_OVERBOUGHT:
+            _alert_coins.append((_ticker, _rsi, "SHORT", "#C1554A", "🔴"))
+        elif _rsi < config.RSI_OVERSOLD:
+            _alert_coins.append((_ticker, _rsi, "LONG", "#5FD98F", "🟢"))
 
 if _alert_coins:
     _parts = " &nbsp;·&nbsp; ".join(
         f'<span style="color:{c}">{flag} <strong>{t}</strong> RSI {r:.1f} → {d} ZONE</span>'
-        for t, r, p, d, c, flag in _alert_coins
+        for t, r, d, c, flag in _alert_coins
     )
     st.markdown(f"""
     <div style="background:#0D1A12;border:1px solid #5A2620;border-left:4px solid #C1554A;
@@ -423,44 +405,68 @@ t1,t2,t3,t4,t5,t6 = st.tabs([
 # ══════════════════════════════════════════════════════════════════════════════
 with t1:
     c1, c2, c3 = st.columns(3)
-    c1.metric("Tracked assets", len(COINS))
-    c2.metric("Action threshold", f"{config.SIGNAL_THRESHOLD}/100")
-    if LSTM_RESULTS:
-        test = LSTM_RESULTS["test"]
-        c3.metric("LSTM holdout accuracy", f"{test['accuracy']:.1%}")
-        st.caption(f"Offline classifier experiment. Training-majority baseline {test['training_majority_accuracy']:.1%}.")
+    c1.metric("Markets with quotes", f"{len(available_data)} of {len(COINS)}")
+    c2.metric("Scanner status", bot_status.get("scanner_status", "Unavailable") if bot_status else "Unavailable")
+    c3.metric("Open paper positions", bot_status.get("open_positions", "—") if bot_status else "—")
     # Live coin prices
     st.markdown('<div class="st2">LIVE COIN STATUS</div>', unsafe_allow_html=True)
     coin_cols = st.columns(5)
     for i,(sym,ticker) in enumerate(COINS.items()):
-        df = all_data[sym]
+        df = available_data.get(sym)
         with coin_cols[i]:
             if df is not None:
                 price = df["Close"].iloc[-1]
                 prev  = df["Close"].iloc[-2]
                 pct   = (price-prev)/prev*100
                 rsi   = df["RSI"].iloc[-1]
-                atr   = df["ATR"].iloc[-1]
                 cls   = "g" if pct>=0 else "r"
                 sign  = "+" if pct>=0 else ""
                 rsi_color = "#C1554A" if rsi>70 else "#5FD98F" if rsi<30 else "#888"
                 bt = "#5FD98F" if pct>=0 else "#C1554A"
+                closed_at = (df.index[-1] + HOUR).strftime("%H:%M UTC")
+                price_text = f"${price:,.4f}" if price < 1 else f"${price:,.2f}"
                 st.markdown(f"""
                 <div class="coin-card" style="border-top: 2px solid {bt}">
                     <div class="coin-name">{ticker}</div>
-                    <div class="coin-price">${price:,.2f}</div>
-                    <div class="coin-pct {cls}">{sign}{pct:.2f}%</div>
-                    <div class="coin-rsi" style="color:{rsi_color}">RSI {rsi:.1f} &nbsp;·&nbsp; ATR {atr:.2f}</div>
+                    <div class="coin-price">{price_text}</div>
+                    <div class="coin-pct {cls}">{sign}{pct:.2f}% in 1h</div>
+                    <div class="coin-rsi" style="color:{rsi_color}">RSI {rsi:.1f} &nbsp;·&nbsp; Closed {closed_at}</div>
                 </div>""", unsafe_allow_html=True)
             else:
                 st.markdown(f"""
                 <div class="coin-card">
                     <div class="coin-name">{ticker}</div>
-                    <div style="font-family:'Share Tech Mono',monospace;color:#333;font-size:0.8rem;padding:0.5rem 0">NO DATA</div>
+                    <div style="font-family:'Share Tech Mono',monospace;color:#aaa;font-size:0.8rem;padding:0.5rem 0">CANDLES UNAVAILABLE</div>
                 </div>""", unsafe_allow_html=True)
 
-    st.markdown("Yahoo Finance hourly candles drive the scanner. FastAPI reads the same paper-trade database as the scanner, and Streamlit displays the signals and trade history.")
-    st.caption("Model reports describe offline experiments. Enable model artifacts explicitly in the runtime configuration.")
+    st.subheader("Recent prices")
+    if available_data:
+        overview_market = st.selectbox(
+            "Market", list(COINS), format_func=COINS.get, index=list(COINS).index(default_market),
+            key="overview_market",
+        )
+        overview_frame = available_data.get(overview_market)
+        if overview_frame is not None:
+            closes = overview_frame["Close"].tail(24).rename("Close (USD)")
+            closes.index = closes.index + HOUR
+            st.line_chart(closes, x_label="Candle close (UTC)", y_label="Price (USD)", height=280)
+        else:
+            st.info(f"{COINS[overview_market]} candles are currently unavailable. Choose another market above.")
+    else:
+        st.info("Hourly price data is currently unavailable for all tracked markets.")
+
+    st.subheader("Recent paper trades")
+    if recent_trades:
+        rows = [{"Time (UTC)": trade.get("timestamp"), "Market": trade.get("symbol"),
+                 "Action": trade.get("action"), "Fill price (USD)": trade.get("price"),
+                 "Realized P&L (USD)": trade.get("pnl")} for trade in recent_trades[:5]]
+        if not trades_live:
+            st.caption("Showing the local snapshot while the trade API is unavailable.")
+        st.dataframe(rows, hide_index=True)
+    elif trades_live:
+        st.info("No paper trades have been recorded in the current database.")
+    else:
+        st.info("The trade log is currently unavailable.")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -471,15 +477,16 @@ with t2:
     st.markdown('<div class="st2">QUICK SCAN — LOCAL INDICATORS ONLY (RSI / MACD / BB)</div>', unsafe_allow_html=True)
     st.caption("Uses the same technical gates as the full scanner with model and sentiment contributions disabled.")
     for sym, ticker in COINS.items():
-        _d = all_data.get(sym)
-        df = _d if (_d is not None and not _d.empty) else None
-        sig = run_signal_engine(sym, df, use_models=False)
+        sig = run_signal_engine(sym, available_data.get(sym), use_models=False)
+        if sig is None:
+            st.caption(f"{ticker}: no usable market data for a signal.")
+            continue
 
-        direction = sig.direction if sig else "FLAT"
-        conf = sig.confidence if sig else 0
-        price = sig.price if sig else 0
-        gates = sig.gates if sig else []
-        actionable = sig is not None and sig.actionable
+        direction = sig.direction
+        conf = sig.confidence
+        price = sig.price
+        gates = sig.gates
+        actionable = sig.actionable
 
         badge = f'<span class="sig-{"long" if direction=="LONG" else "short" if direction=="SHORT" else "flat"}">{direction}</span>'
         conf_class = "high" if actionable else ""
@@ -515,7 +522,9 @@ with t2:
 
     if run_full:
         with st.spinner(f"Computing signal for {COINS[full_scan_coin]}"):
-            full_sig = api_explain(full_scan_coin)
+            st.session_state["full_signal"] = (full_scan_coin, api_explain(full_scan_coin))
+    full_result_coin, full_sig = st.session_state.get("full_signal", (None, None))
+    if full_result_coin == full_scan_coin:
         if full_sig and "error" not in full_sig:
             direction_f = full_sig.get("direction", "FLAT")
             conf_f = full_sig.get("confidence", 0)
@@ -557,12 +566,9 @@ with t2:
 with t3:
     st.markdown('<div class="st2">PRICE + INDICATORS</div>', unsafe_allow_html=True)
 
-    col_sel, col_period = st.columns([2,3])
-    with col_sel:
-        selected = st.selectbox("COIN", list(COINS.keys()), format_func=lambda x: COINS[x], key="chart_coin")
-
-    _d2 = all_data.get(selected)
-    df = _d2 if (_d2 is not None and not _d2.empty) else None
+    selected = st.selectbox("Coin", list(COINS), format_func=COINS.get,
+                            index=list(COINS).index(default_market), key="chart_coin")
+    df = available_data.get(selected)
 
     if df is not None and not df.empty:
         # Stat bar
@@ -625,7 +631,7 @@ with t3:
 
         st.plotly_chart(fig, width="stretch")
     else:
-        st.warning("Could not fetch price data.")
+        st.warning(f"{COINS[selected]} price history is currently unavailable. Choose another market above.")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -649,7 +655,9 @@ with t4:
     st.caption("Hourly candles, next-open execution, 0.1% fee per side and liquidation at the final close.")
     if st.button("Run RSI and buy-and-hold"):
         with st.spinner("Downloading historical candles"):
-            results = historical_backtests(backtest_symbol)
+            st.session_state["backtest_results"] = (backtest_symbol, historical_backtests(backtest_symbol))
+    tested_symbol, results = st.session_state.get("backtest_results", (None, []))
+    if tested_symbol == backtest_symbol:
         rows = [{key: value for key, value in asdict(result).items() if key != "trade_log"}
                 for result in results if result is not None]
         if rows:
@@ -680,13 +688,20 @@ with t5:
     else:
         st.info("No PPO evaluation report is available.")
 
+    if LSTM_RESULTS:
+        st.subheader("LSTM holdout evaluation")
+        test = LSTM_RESULTS["test"]
+        first, second = st.columns(2)
+        first.metric("Directional accuracy", f"{test['accuracy']:.1%}")
+        second.metric("Training-majority baseline", f"{test['training_majority_accuracy']:.1%}")
+        st.caption("Original offline evaluation. Current signals show which models are in use.")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # TAB 6 — SHAP + TRADE LOG (LIVE — pulls from FastAPI)
 # ══════════════════════════════════════════════════════════════════════════════
 with t6:
     # ── Bot status bar ────────────────────────────────────────────────────────
-    bot_status = api_status()
     if bot_status:
         st.caption(f"Scanner {bot_status['scanner_status']} · {bot_status['open_positions']} open positions")
         if bot_status.get("markets"):
@@ -772,7 +787,7 @@ with t6:
     with col_log:
         st.markdown('<div class="st2">TRADE LOG — ALL COINS</div>', unsafe_allow_html=True)
 
-        trades, trades_live = api_trades(limit=20)
+        trades = recent_trades
 
         # ── Live vs stale indicator ─────────────────────────────────────────
         if trades_live:
@@ -815,13 +830,13 @@ with t6:
                 coin   = tr.get("coin", tr.get("symbol","?"))
                 price  = float(tr.get("price", 0))
                 conf   = tr.get("confidence", 0)
-                rsi    = float(tr.get("rsi", 0))
+                rsi    = f"{float(tr['rsi']):.1f}" if tr.get("rsi") is not None else "—"
                 rl     = tr.get("rl_signal","?")
                 ts     = str(tr.get("timestamp",""))[:19]
                 sl     = float(tr.get("stop_loss") or 0)
                 pnl    = tr.get("pnl")
                 border = "#5FD98F" if action == "LONG" else "#C1554A"
-                pnl_str = f"PnL: {float(pnl):+.2f}" if pnl is not None else "PnL: OPEN"
+                pnl_str = f"PnL: {float(pnl):+.2f}" if pnl is not None else "Entry fill"
                 st.markdown(f"""
                 <div class="trade-row" style="border-left-color:{border}">
                     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -830,24 +845,16 @@ with t6:
                     </div>
                     <div style="font-size:0.85rem;color:#aaa;margin:2px 0">{escape(str(coin))} &nbsp;@&nbsp; ${price:,.2f}</div>
                     <div style="font-size:0.68rem;color:#444">
-                        CONF {escape(str(conf))}/100 &nbsp;·&nbsp; RSI {rsi:.1f} &nbsp;·&nbsp; RL {escape(str(rl))} &nbsp;·&nbsp; SL ${sl:,.2f} &nbsp;·&nbsp; {pnl_str}
+                        CONF {escape(str(conf))}/100 &nbsp;·&nbsp; RSI {rsi} &nbsp;·&nbsp; RL {escape(str(rl))} &nbsp;·&nbsp; SL ${sl:,.2f} &nbsp;·&nbsp; {pnl_str}
                     </div>
                 </div>""", unsafe_allow_html=True)
+        elif trades_live:
+            st.info("No paper trades have been recorded in the current database.")
         else:
-            st.markdown("""
-            <div style="background:#0D120E;border:1px solid #1A241D;padding:2.5rem;text-align:center;border-radius:3px;margin-top:1rem">
-                <div style="font-family:Share Tech Mono,monospace;color:#2a2a2a;font-size:0.85rem">
-                    NO TRADES YET<br><br>
-                    <span style="font-size:0.7rem;color:#1A241D">
-                        Run <code style="color:#333">python trader.py</code> to begin paper trading.<br>
-                        Trades will appear here automatically.
-                    </span>
-                </div>
-            </div>""", unsafe_allow_html=True)
+            st.info("The trade log is currently unavailable.")
 
-        # Raw latest trade JSON
-        st.markdown('<div class="st2">LAST TRADE — RAW JSON</div>', unsafe_allow_html=True)
         if trades:
+            st.markdown('<div class="st2">LAST TRADE — RAW JSON</div>', unsafe_allow_html=True)
             st.json(trades[0])
 # ── Auto-refresh trigger (non-blocking — doesn't freeze the UI/dropdowns) ─────
 if auto_refresh:

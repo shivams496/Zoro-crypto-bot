@@ -3,6 +3,7 @@ import io
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from threading import Event
 import unittest
 from unittest.mock import patch
@@ -10,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import requests
 from sqlalchemy.exc import SQLAlchemyError
+from streamlit import cache_data
 from streamlit.testing.v1 import AppTest
 
 from api import _explanation_lock, app
@@ -148,8 +150,41 @@ class ApplicationTests(unittest.TestCase):
     def test_dashboard_renders_with_and_without_market_data(self):
         for bars in (None, compute_indicators(candles())):
             with self.subTest(market_data=bars is not None):
+                cache_data.clear()
                 with (patch("zoro.data.fetch_crypto_data", return_value=bars),
                       patch("requests.get", side_effect=requests.ConnectionError)):
                     page = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard.py", default_timeout=20).run()
                 self.assertEqual(len(page.exception), 0, page.exception)
                 self.assertEqual(len(page.tabs), 6)
+
+
+    def test_overview_shows_chart_and_trades_when_eth_candles_are_unavailable(self):
+        cache_data.clear()
+        bars = compute_indicators(candles())
+        trade = {"timestamp": "2026-01-01T00:00:00Z", "symbol": "BTC-USD", "action": "LONG",
+                 "price": 100, "rsi": None}
+        status = {"scanner_status": "degraded", "open_positions": 1, "markets": []}
+        responses = {"/status": status, "/trades": [trade]}
+
+        def fake_api(url, **kwargs):
+            payload = responses.get("/" + url.rsplit("/", 1)[-1], {})
+            return SimpleNamespace(ok=True, json=lambda: payload)
+
+        with (patch("zoro.data.fetch_crypto_data", side_effect=lambda symbol: None if symbol == "ETH-USD" else bars),
+              patch("requests.get", side_effect=fake_api)):
+            page = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard.py").run()
+            overview = page.tabs[0]
+            self.assertEqual(len(page.exception), 0, page.exception)
+            self.assertEqual(overview.selectbox(key="overview_market").value, "BTC-USD")
+            self.assertEqual(page.tabs[2].selectbox(key="chart_coin").value, "BTC-USD")
+            self.assertEqual(self._metric_value(overview, "Markets with quotes"), "4 of 5")
+            self.assertEqual(self._metric_value(overview, "Scanner status"), "degraded")
+            self.assertEqual(len(overview.get("vega_lite_chart")), 1)
+            self.assertEqual(overview.dataframe[0].value.iloc[0]["Market"], "BTC-USD")
+            overview.selectbox(key="overview_market").set_value("ETH-USD").run()
+            self.assertIn("ETH candles are currently unavailable", page.tabs[0].info[0].value)
+            self.assertEqual(len(page.tabs[0].get("vega_lite_chart")), 0)
+
+    @staticmethod
+    def _metric_value(tab, label):
+        return next(metric.value for metric in tab.metric if metric.label == label)
