@@ -124,6 +124,6 @@ class ApplicationTests(unittest.TestCase):
             with self.subTest(market_data=bars is not None):
                 with (patch("zoro.data.fetch_crypto_data", return_value=bars),
                       patch("requests.get", side_effect=requests.ConnectionError)):
-                    page = AppTest.from_file("dashboard.py", default_timeout=20).run()
+                    page = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard.py", default_timeout=20).run()
                 self.assertEqual(len(page.exception), 0, page.exception)
                 self.assertEqual(len(page.tabs), 6)

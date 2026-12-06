@@ -79,7 +79,7 @@ The downloader validates the Binance archive checksums, and each report records 
 ## Tests and deployment
 
 ```bash
-python -m pip install -r requirements.txt httpx==0.28.1
+python -m pip install -r requirements.txt httpx2==2.18.0
 python -m unittest discover -s tests -v
 ```
 
