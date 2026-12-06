@@ -75,6 +75,13 @@ class ApplicationTests(unittest.TestCase):
             self.assertAlmostEqual(summary["total_pnl"], trades[0]["pnl"])
             self.assertEqual(summary["total_trades"], 1)
 
+    def test_database_startup_failure_does_not_echo_connection_string(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "malformed-connection-with-private-detail"}):
+            with self.assertRaisesRegex(RuntimeError, "Database initialization failed") as failure:
+                init_db()
+        self.assertNotIn("private-detail", str(failure.exception))
+        self.assertTrue(failure.exception.__suppress_context__)
+
     def test_failed_fill_rolls_back_candle_claim_and_signal(self):
         init_db()
         candle = datetime(2025, 1, 1, tzinfo=timezone.utc)

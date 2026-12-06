@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from functools import lru_cache
 import os
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from sqlalchemy import (
     Column, DateTime, Float, Integer, MetaData, String,
     Table, bindparam, create_engine, func, select, text,
@@ -61,16 +63,18 @@ scan_candles = Table(
 
 
 def init_db():
-    engine = get_engine()
-    with engine.begin() as conn:
-        # Serialize startup across the API and scanner before create_all's checks.
-        if conn.dialect.name == "postgresql":
-            conn.execute(text("SELECT pg_advisory_xact_lock(879625322)"))
-        elif conn.dialect.name == "sqlite":
-            conn.exec_driver_sql("BEGIN IMMEDIATE")
-        metadata.create_all(conn)
-        conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_trades_symbol_ts ON trades (symbol, timestamp DESC)")
-        conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_signals_symbol_ts ON signals (symbol, timestamp DESC)")
+    try:
+        with get_engine().begin() as conn:
+            # Serialize startup across the API and scanner before create_all's checks.
+            if conn.dialect.name == "postgresql":
+                conn.execute(text("SELECT pg_advisory_xact_lock(879625322)"))
+            elif conn.dialect.name == "sqlite":
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
+            metadata.create_all(conn)
+            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_trades_symbol_ts ON trades (symbol, timestamp DESC)")
+            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_signals_symbol_ts ON signals (symbol, timestamp DESC)")
+    except (SQLAlchemyError, ValueError, ImportError) as exc:
+        raise RuntimeError(f"Database initialization failed ({type(exc).__name__})") from None
 
 
 def record_scan(signal: dict, trade: dict | None = None):
