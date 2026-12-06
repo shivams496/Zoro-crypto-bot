@@ -2,7 +2,7 @@
 zoro/lstm_model.py — LSTM model wrapper
 
 Model loaded ONCE at startup. Uses MinMaxScaler fitted on train data only.
-Falls back to 0.528 if model or scaler unavailable.
+Falls back to 0.5 if model or scaler unavailable.
 
 Features (must match retrain_lstm.py):
   ['Close', 'RSI', 'MACD', 'BB_Width', 'ATR', 'SMA_20', 'Volume_Ratio']
@@ -57,17 +57,17 @@ def _load():
         print(f"[WARN] lstm_model: load failed ({e})")
         return None, None
 
-    # Load scaler (optional — falls back to manual normalisation)
+    # Load scaler (required for inference)
     if os.path.exists(scaler_path):
         try:
             with open(scaler_path, 'rb') as f:
                 _scaler = pickle.load(f)
             print(f"[INFO] LSTM scaler loaded from {scaler_path}")
         except Exception as e:
-            print(f"[WARN] lstm_model: scaler load failed ({e}) — using manual normalisation")
+            print(f"[WARN] lstm_model: scaler load failed ({e}) — inference disabled")
             _scaler = None
     else:
-        print("[INFO] lstm_model: no scaler file found — using manual normalisation")
+        print("[INFO] lstm_model: no scaler file found — inference disabled")
 
     return _model, _scaler
 
@@ -126,42 +126,39 @@ def _build_features(df) -> np.ndarray:
 def get_lstm_prob(df_or_series) -> float:
     """
     Returns P(price UP in next 4h) in [0, 1].
-    Falls back to 0.528 if unavailable.
+    Falls back to 0.5 if unavailable.
     """
     model, scaler = _load()
-    if model is None:
-        return 0.528
+    if model is None or scaler is None:
+        return 0.5
 
     try:
         import pandas as pd
         if not isinstance(df_or_series, pd.DataFrame):
             df_or_series = pd.DataFrame({"Close": pd.Series(df_or_series)})
 
+        if not {'Close', 'High', 'Low', 'Volume'}.issubset(df_or_series.columns):
+            return 0.5
         if len(df_or_series) < SEQUENCE_LEN + 50:
-            return 0.528
+            return 0.5
 
         features = _build_features(df_or_series)   # (60, 7)
 
         if features.shape != (SEQUENCE_LEN, len(FEATURES)):
-            return 0.528
+            return 0.5
 
-        # Scale: use saved scaler if available, else simple min-max per column
-        if scaler is not None:
-            features = scaler.transform(features)
-        else:
-            col_min = features.min(axis=0)
-            col_max = features.max(axis=0)
-            col_range = np.where(col_max - col_min > 0, col_max - col_min, 1.0)
-            features = (features - col_min) / col_range
+        features = scaler.transform(features)
+        if not np.isfinite(features).all():
+            return 0.5
 
         x   = features[np.newaxis, ...]             # (1, 60, 7)
         raw = model.predict(x, verbose=0)
         prob = float(np.array(raw).flatten()[-1])
-        return float(np.clip(prob, 0.0, 1.0))
+        return float(np.clip(prob, 0.0, 1.0)) if np.isfinite(prob) else 0.5
 
     except Exception as e:
         print(f"[WARN] lstm_model.get_lstm_prob: {e}")
-        return 0.528
+        return 0.5
 
 
 # Pre-load on import

@@ -43,7 +43,7 @@ class ZoroCryptoEnv(gym.Env):
         self.window_size = window_size
         self.initial_cash= initial_cash
         self.fee_rate    = fee_rate
-        self._vol_mean   = float(df["volume"].mean()) or 1.0
+        self._vol_mean = self.df["volume"].rolling(20, min_periods=1).mean()
 
         # Must match build_obs_vector in rl_agent.py — 10 elements
         self.observation_space = spaces.Box(
@@ -71,8 +71,7 @@ class ZoroCryptoEnv(gym.Env):
 
         elif action == 2 and self.position > 0:         # SELL → close long
             proceeds      = self.position * price * (1 - self.fee_rate)
-            ret           = (proceeds - self.position * self.entry_price) / \
-                            (self.position * self.entry_price)
+            ret           = proceeds / (self.position * self.entry_price / (1 - self.fee_rate)) - 1.0
             self.cash     = proceeds
             self.trade_returns.append(ret)
             reward        = self._sharpe_reward()
@@ -91,7 +90,7 @@ class ZoroCryptoEnv(gym.Env):
 
     def _reset_state(self):
         max_start = max(0, len(self.df) - self.window_size - 1)
-        self.start_step   = int(np.random.randint(0, max_start + 1)) if max_start > 0 else 0
+        self.start_step   = int(self.np_random.integers(0, max_start + 1)) if max_start > 0 else 0
         self.current_step = self.start_step
         self.cash         = self.initial_cash
         self.position     = 0.0
@@ -137,7 +136,7 @@ class ZoroCryptoEnv(gym.Env):
             macd / price,                              # 1 macd_norm
             (price - bb_lower) / bb_range,             # 2 bb_position
             1.0 if sma20 > sma50 else -1.0,            # 3 trend
-            (volume / self._vol_mean) - 1.0,           # 4 volume_ratio
+            (volume / (float(self._vol_mean.iloc[idx]) or 1.0)) - 1.0,           # 4 volume_ratio
             0.0,                                       # 5 sentiment (neutral)
             momentum / price,                          # 6 momentum_norm
             0.0,                                       # 7 lstm (not in env)

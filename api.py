@@ -16,6 +16,7 @@ In production this runs inside Docker alongside the bot.
 from __future__ import annotations
 
 import os
+import logging
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -126,7 +127,8 @@ def get_signal(symbol: Optional[str] = Query(None, description="e.g. BNB-USD")):
                 rows = conn.execute(sql).mappings().all()
         return _clean([dict(r) for r in rows])
     except Exception as e:
-        return {"error": str(e), "hint": "DB may not be running"}
+        logging.getLogger(__name__).exception("Signal database query failed")
+        raise HTTPException(status_code=503, detail="Signal data unavailable") from e
 
 
 @app.get("/trades")
@@ -180,4 +182,5 @@ async def explain(symbol: str = "BNB-USD"):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logging.getLogger(__name__).exception("Explanation generation failed")
+        raise HTTPException(status_code=500, detail="Explanation unavailable") from e
