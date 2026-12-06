@@ -9,9 +9,9 @@ import pandas as pd
 
 from .config import config
 from .data import latest_scalars
-from .lstm_model import get_lstm_prob
-from .rl_agent import get_rl_signal
-from .sentiment import get_sentiment_score   # ← FinBERT, replaces VADER
+from .lstm_model import get_lstm_prediction
+from .rl_agent import get_rl_prediction
+from .sentiment import get_sentiment_result
 
 Direction = Literal["LONG", "SHORT", "FLAT"]
 
@@ -30,6 +30,7 @@ class SignalResult:
     lstm_prob:  float = 0.5
     sentiment:  float = 0.0
     gate_points: dict[str, int] = field(default_factory=dict)
+    model_usage: dict[str, str] = field(default_factory=dict)
 
     @property
     def actionable(self) -> bool:
@@ -67,16 +68,13 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
     if not np.isfinite([price, rsi, macd_h, bb_pos, sma20, sma50, atr]).all() or price <= 0:
         return None
     scalars = latest_scalars(df)
-    lstm_prob = get_lstm_prob(df) if use_models else 0.5
-
-    # ── Gate 6 data: FinBERT sentiment ────────────────────────────────────
-    # Fetched once per 5 min (cached), so all 5 coins share the same score
-    # per scan cycle — this is correct since headlines affect all coins.
+    lstm_prob, lstm_state = get_lstm_prediction(df) if use_models else (0.5, "skipped")
+    market_source = df.attrs.get("market_source")
+    rl_signal, ppo_state = get_rl_prediction(symbol, scalars, market_source) if use_models else ("HOLD", "skipped")
+    sentiment_state = "override"
     if sentiment_score is None:
-        sentiment_score = get_sentiment_score() if use_models else 0.0
-
+        sentiment_score, sentiment_state = get_sentiment_result() if use_models else (0.0, "skipped")
     sentiment_score = float(np.clip(np.nan_to_num(sentiment_score, nan=0.0), -1, 1))
-    rl_signal = get_rl_signal(symbol, scalars) if use_models else "HOLD"
 
     points = {}
     direction: Direction = "FLAT"
@@ -92,19 +90,19 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
         direction = "SHORT"
         gates.append(f"RSI={rsi:.1f} overbought")
 
-    # ── Gate 2: SMC/ICT structure ─────────────────────────────────────────
+    # ── Gate 2: SMA trend ─────────────────────────────────────────
     if price > sma20 > sma50:
         if direction == "LONG":
             points["SMA trend"] = 10
         elif direction == "SHORT":
             points["SMA trend"] = -5
-        gates.append("SMC bullish structure")
+        gates.append("SMA bullish alignment")
     elif price < sma20 < sma50:
         if direction == "SHORT":
             points["SMA trend"] = 10
         elif direction == "LONG":
             points["SMA trend"] = -5
-        gates.append("SMC bearish structure")
+        gates.append("SMA bearish alignment")
 
     # ── Gate 3: MACD histogram ────────────────────────────────────────────
     if macd_h > 0 and direction == "LONG":
@@ -144,13 +142,13 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
     # ── Gate 7: RL agent ──────────────────────────────────────────────────
     if rl_signal == "BUY" and direction == "LONG":
         points["RL"] = 10
-        gates.append("RL BUY")
+        gates.append("PPO BUY" if ppo_state in ("active", "cross_source_experiment") else "Technical fallback BUY")
     elif rl_signal == "SELL" and direction == "SHORT":
         points["RL"] = 10
-        gates.append("RL SELL")
+        gates.append("PPO SELL" if ppo_state in ("active", "cross_source_experiment") else "Technical fallback SELL")
     elif rl_signal != "HOLD":
         points["RL"] = -5
-        gates.append(f"RL {rl_signal} (disagrees)")
+        gates.append(f"{rl_signal} disagrees with the technical direction")
 
     confidence = max(0, min(50 + sum(points.values()), 100))
 
@@ -175,4 +173,5 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
         lstm_prob=lstm_prob,
         sentiment=sentiment_score,
         gate_points=points,
+        model_usage={"lstm": lstm_state, "ppo": ppo_state, "finbert": sentiment_state},
     )

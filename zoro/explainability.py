@@ -63,9 +63,11 @@ def explain_trade(symbol: str, df: pd.DataFrame, signal_result,
             f"{action} signal at ${signal_result.price:,.2f}. Confidence "
             f"{signal_result.confidence}/100 from a 50-point base: {reasons}."
         ),
+        "model_usage": signal_result.model_usage, "market_source": df.attrs.get("market_source"),
         "gates": signal_result.gates, "method": "gate_analysis", "gate_points": points,
     }
-    attributions = _lstm_attributions(df)
+    attributions = (_lstm_attributions(df)
+                    if signal_result.model_usage.get("lstm") in ("active", "cross_source_experiment") else [])
     if attributions:
         result["lstm_attributions"] = attributions
     if output_dir is not None:

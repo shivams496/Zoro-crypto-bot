@@ -56,6 +56,7 @@ class Config:
     CHECK_INTERVAL_SEC = 60    # 1 minute between scans
     TIMEZONE = "Asia/Kolkata"
 
+    ALLOW_CROSS_SOURCE_MODELS = os.getenv("ZORO_ALLOW_CROSS_SOURCE_MODELS") == "1"
     FINBERT_ENABLED = os.getenv("ZORO_FINBERT", "0") == "1"
 
     # ── Credentials (from .env) ────────────────────────────────────────────
@@ -63,8 +64,6 @@ class Config:
     TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
     GMAIL_ADDRESS    = os.getenv("GMAIL_ADDRESS", "")
     GMAIL_APP_PW     = os.getenv("GMAIL_APP_PASSWORD", "")
-    BINANCE_API_KEY  = os.getenv("BINANCE_TESTNET_API_KEY", "")
-    BINANCE_SECRET   = os.getenv("BINANCE_TESTNET_SECRET", "")
 
 
 # Module-level singleton — import this everywhere

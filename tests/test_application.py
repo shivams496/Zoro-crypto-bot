@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import io
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ import requests
 from sqlalchemy.exc import SQLAlchemyError
 from streamlit.testing.v1 import AppTest
 
-from api import app
+from api import _explanation_lock, app
 from trader import run_loop
 from zoro.alerts import send_telegram
 from zoro.data import compute_indicators
@@ -49,10 +49,13 @@ class ApplicationTests(unittest.TestCase):
         def one_scan(frame, signal):
             stop = Event()
             stop.wait = lambda _: stop.set()
-            with (patch("trader.config.COINS", {"BTC-USD": "BTCUSDT"}),
+            clock = frame.index[-1].to_pydatetime() + timedelta(hours=1, minutes=1)
+            with (patch("trader.datetime") as scanner_clock,
+                  patch("trader.config.COINS", {"BTC-USD": "BTCUSDT"}),
                   patch("trader.fetch_crypto_data", return_value=frame),
                   patch("trader.run_signal_engine", return_value=signal),
                   patch("trader.send_telegram"), patch("trader.send_email")):
+                scanner_clock.now.return_value = clock
                 run_loop(stop)
 
         with client:
@@ -74,6 +77,29 @@ class ApplicationTests(unittest.TestCase):
             summary = client.get("/backtest").json()["coins"][0]
             self.assertAlmostEqual(summary["total_pnl"], trades[0]["pnl"])
             self.assertEqual(summary["total_trades"], 1)
+
+    def test_stale_candle_cannot_trigger_a_late_fill(self):
+        frame = compute_indicators(candles())
+        stop = Event()
+        stop.wait = lambda _: stop.set()
+        with (patch("trader.config.COINS", {"BTC-USD": "BTCUSDT"}),
+              patch("trader.fetch_crypto_data", return_value=frame),
+              patch("trader.run_signal_engine") as strategy):
+            run_loop(stop)
+            strategy.assert_not_called()
+        with TestClient(app) as client:
+            self.assertEqual(client.get("/ready").status_code, 200)
+            market = next(row for row in client.get("/status").json()["markets"] if row["symbol"] == "BTC-USD")
+            self.assertEqual(market["status"], "stale")
+            self.assertIsNone(market["last_candle_at"])
+
+    def test_explanation_backpressure_skips_market_work(self):
+        with (TestClient(app) as client, _explanation_lock,
+              patch("api.fetch_crypto_data") as download):
+            result = client.get("/explain?symbol=BTC-USD")
+            self.assertEqual(result.status_code, 503)
+            self.assertEqual(result.headers["Retry-After"], "5")
+            download.assert_not_called()
 
     def test_database_startup_failure_does_not_echo_connection_string(self):
         with patch.dict(os.environ, {"DATABASE_URL": "malformed-connection-with-private-detail"}):

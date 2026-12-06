@@ -292,13 +292,17 @@ def api_trades(limit=50):
     try:
         r = _req.get(f"{API_BASE}/trades", params={"limit": limit}, timeout=3)
         if r.ok:
-            return r.json(), True
+            trades = r.json()
+            if isinstance(trades, list) and all(isinstance(row, dict) for row in trades):
+                return trades, True
     except Exception:
         pass
     # fallback: read local JSON snapshot (STALE — not live)
     try:
         with open(os.getenv("ZORO_TRADE_LOG", "zoro_trade_log.json")) as f:
-            return list(reversed(json.load(f)))[:limit], False
+            trades = json.load(f)
+            if isinstance(trades, list):
+                return [row for row in reversed(trades) if isinstance(row, dict)][:limit], False
     except Exception:
         pass
     return [], False
@@ -502,7 +506,7 @@ with t2:
             st.markdown("<hr style='border:none;border-top:1px solid #111;margin:0.4rem 0'>", unsafe_allow_html=True)
 
     # ── Section B: the REAL 7-gate engine, on demand per coin ──────────────────
-    st.markdown('<div class="st2">FULL 7-GATE SIGNAL (LIVE — RSI · SMC · MACD · BB · LSTM · FINBERT · RL)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">FULL 7-GATE SIGNAL (LIVE — RSI · SMA · MACD · BB · LSTM · FINBERT · RL)</div>', unsafe_allow_html=True)
     st.caption("Request a fresh signal explanation from FastAPI. Enabled models contribute when data is available.")
     sig_col1, sig_col2 = st.columns([1, 3])
     with sig_col1:
@@ -536,13 +540,13 @@ with t2:
     # Gate weight table
     st.markdown('<div class="st2">GATE WEIGHTS (from zoro/signals.py)</div>', unsafe_allow_html=True)
     gate_df = pd.DataFrame([
-        ["1","RSI (25/75)","Oversold / Overbought","±20 pts"],
-        ["2","SMC / SMA Structure","Trend alignment","±10 pts"],
-        ["3","MACD Histogram","Momentum direction","±10 pts"],
-        ["4","Bollinger Bands","Volatility extremes","±10 pts"],
-        ["5","LSTM Neural Net","4H price prediction","±20 pts"],
+        ["1","RSI (25/75)","Oversold / Overbought","+20 pts"],
+        ["2","SMA trend","Trend alignment","+10 / −5 pts"],
+        ["3","MACD Histogram","Momentum direction","+10 pts"],
+        ["4","Bollinger Bands","Volatility extremes","+10 pts"],
+        ["5","LSTM Neural Net","Four-hour directional score","+20 pts"],
         ["6","FinBERT Sentiment","News NLP score","±10 pts (±10 max)"],
-        ["7","RL PPO Agent","Reinforcement signal","±10 pts"],
+        ["7","RL PPO Agent","Policy action or technical fallback","+10 / −5 pts"],
     ], columns=["#","Gate","Signal","Weight"])
     st.dataframe(gate_df, width="stretch", hide_index=True)
 
@@ -683,21 +687,12 @@ with t5:
 with t6:
     # ── Bot status bar ────────────────────────────────────────────────────────
     bot_status = api_status()
-    if bot_status and bot_status.get("scanner_status") == "recent":
-        open_pos = bot_status.get("open_positions", 0)
-        coins_open = ", ".join(bot_status.get("coins_tracked", [])) or "none"
-        st.markdown(f"""
-        <div class="info-box" style="margin-bottom:0.8rem">
-            ⚔️ <strong style="color:#5FD98F">RECENT SIGNALS</strong> &nbsp;·&nbsp;
-            Open positions: <strong style="color:#ffd700">{open_pos}</strong> &nbsp;·&nbsp;
-            Coins: <strong style="color:#ffd700">{coins_open}</strong>
-        </div>""", unsafe_allow_html=True)
+    if bot_status:
+        st.caption(f"Scanner {bot_status['scanner_status']} · {bot_status['open_positions']} open positions")
+        if bot_status.get("markets"):
+            st.dataframe(bot_status["markets"], hide_index=True, width="stretch")
     else:
-        st.markdown("""
-        <div class="warn-box" style="margin-bottom:0.8rem">
-            No recent scanner data is available.
-            Run: <code>python trader.py</code>
-        </div>""", unsafe_allow_html=True)
+        st.info("Scanner status is unavailable.")
 
     col_shap, col_log = st.columns([1,1])
 
@@ -730,6 +725,11 @@ with t6:
                 <div class="mc-sub">CONF {conf_s}/100 &nbsp;·&nbsp; RSI {rsi_s:.1f} &nbsp;·&nbsp; LSTM {lstm_s:.1%} &nbsp;·&nbsp; SENT {sentiment_s:+.3f}</div>
             </div>""", unsafe_allow_html=True)
 
+            if shap_data.get("candle_closed_at"):
+                st.caption(f"Closed at {shap_data['candle_closed_at']} · {shap_data.get('market_source', 'unknown source')}")
+            model_usage = shap_data.get("model_usage", {})
+            if model_usage:
+                st.caption(" · ".join(f"{name}: {state}" for name, state in model_usage.items()))
             # Human explanation
             explanation = shap_data.get("human_explanation","")
             if explanation:

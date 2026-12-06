@@ -1,5 +1,5 @@
 """Run the single-writer paper trader against closed hourly candles."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import unescape
 import json
 import logging
@@ -14,7 +14,7 @@ from zoro.alerts import send_email, send_telegram, signal_message
 from zoro.config import config
 from zoro.data import HOUR, fetch_crypto_data
 from zoro.database import (
-    fetch_open_positions, fetch_scan_watermarks, fetch_trades, init_db, record_scan,
+    fetch_scan_watermarks, fetch_trades, init_db, process_candle, save_scan_status,
 )
 from zoro.signals import run_signal_engine
 
@@ -76,37 +76,41 @@ def run_loop(stop: Event | None = None):
     stop = stop if stop is not None else Event()
     init_db()
     last_candle = fetch_scan_watermarks()
-    positions = fetch_open_positions()
     while not stop.is_set():
         for symbol in config.COINS:
             if stop.is_set():
                 break
             try:
                 bars = fetch_crypto_data(symbol)
+                now = datetime.now(timezone.utc)
                 if bars is None:
+                    save_scan_status(symbol, now, "unavailable")
                     continue
                 closed_at = (pd.Timestamp(bars.index[-1]) + HOUR).to_pydatetime()
+                if closed_at > now or now - closed_at >= timedelta(hours=1):
+                    save_scan_status(symbol, now, "stale")
+                    continue
                 previous = last_candle.get(symbol)
                 if previous and closed_at <= previous:
+                    save_scan_status(symbol, now, "ok")
                     continue
                 result = run_signal_engine(symbol, bars)
                 if result is None:
+                    save_scan_status(symbol, now, "invalid")
                     continue
-
-                trade = _paper_trade(result, positions.get(symbol), datetime.now(timezone.utc))
-                recorded = record_scan(_signal_row(result, closed_at), trade)
+                now = datetime.now(timezone.utc)
+                if now - closed_at >= timedelta(hours=1):
+                    save_scan_status(symbol, now, "stale")
+                    continue
+                trade = process_candle(_signal_row(result, closed_at), now,
+                                       lambda position: _paper_trade(result, position, now))
                 last_candle[symbol] = closed_at
-                if not recorded:
-                    positions = fetch_open_positions()
-                    continue
                 if trade is None:
                     continue
                 if trade["action"] == "CLOSE":
-                    positions.pop(symbol, None)
                     subject = f"ZORO CLOSE — {symbol}"
                     message = f"{subject}\nPaper P&L: ${trade['pnl']:+.2f}"
                 else:
-                    positions[symbol] = trade
                     subject = f"ZORO {trade['action']} — {symbol}"
                     message = signal_message(symbol, result.direction, result.price,
                                              result.confidence, result.gates, result.stop_loss)
@@ -115,6 +119,10 @@ def run_loop(stop: Event | None = None):
                 _save_log()
             except Exception as exc:
                 log.warning("Scan failed for %s (%s)", symbol, type(exc).__name__)
+                try:
+                    save_scan_status(symbol, datetime.now(timezone.utc), "error")
+                except Exception:
+                    log.warning("Could not persist scanner status for %s", symbol)
         stop.wait(config.CHECK_INTERVAL_SEC)
 
 
