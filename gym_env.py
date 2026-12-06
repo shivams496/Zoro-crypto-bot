@@ -91,7 +91,7 @@ class ZoroCryptoEnv(gym.Env):
 
     def _reset_state(self):
         max_start = max(0, len(self.df) - self.window_size - 1)
-        self.start_step   = int(np.random.randint(0, max_start + 1)) if max_start > 0 else 0
+        self.start_step   = int(self.np_random.integers(0, max_start + 1)) if max_start > 0 else 0
         self.current_step = self.start_step
         self.cash         = self.initial_cash
         self.position     = 0.0
