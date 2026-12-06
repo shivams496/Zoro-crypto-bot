@@ -84,7 +84,7 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
     atr     = float(row["ATR"])
 
     scalars   = latest_scalars(df)
-    lstm_prob = get_lstm_prob(df["Close"])
+    lstm_prob = get_lstm_prob(df)
 
     # ── Gate 6 data: FinBERT sentiment ────────────────────────────────────
     # Fetched once per 5 min (cached), so all 5 coins share the same score
