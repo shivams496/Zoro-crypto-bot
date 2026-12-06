@@ -1,0 +1,92 @@
+{
+  "seed": 42,
+  "epochs_run": 8,
+  "selected_epoch": 4,
+  "features": [
+    "Close",
+    "RSI",
+    "MACD",
+    "BB_Width",
+    "ATR",
+    "SMA_20",
+    "Volume_Ratio"
+  ],
+  "sequence_hours": 60,
+  "horizon_hours": 4,
+  "training_majority_label": 0,
+  "source_files": {
+    "ETH-USD": "ETH-USD.csv sha256=34739783c02a5a475c178f30a7197870510001c3fcb5b6e51387b7164cb1627a",
+    "BTC-USD": "BTC-USD.csv sha256=18371b0de8699ea7ee80757abcb6b810ec231d8cb1b43ac7142978ef592f9767",
+    "SOL-USD": "SOL-USD.csv sha256=856e4839f5cbf378d410d1e045625a4ae776b49d4883536cba1f0c9f8fd94b67",
+    "BNB-USD": "BNB-USD.csv sha256=5a6eaec98fe8d05cf2f6f742cbb809e958d175a552bb95d1171418858ee971b3",
+    "ADA-USD": "ADA-USD.csv sha256=0b411b5669e563c61a847a27a2036fc0e256554b8aacdf402f543567ae6fdda4"
+  },
+  "partitions": {
+    "train": {
+      "start": "2025-01-03T01:00:00+00:00",
+      "end": "2025-05-08T06:00:00+00:00",
+      "bars_per_coin": 3006
+    },
+    "validation": {
+      "start": "2025-05-08T07:00:00+00:00",
+      "end": "2025-06-04T02:00:00+00:00",
+      "bars_per_coin": 644
+    },
+    "test": {
+      "start": "2025-06-04T03:00:00+00:00",
+      "end": "2025-06-30T23:00:00+00:00",
+      "bars_per_coin": 645
+    }
+  },
+  "validation": {
+    "samples": 2905,
+    "up_fraction": 0.4977624714374542,
+    "accuracy": 0.5793459552495697,
+    "balanced_accuracy": 0.5792635873867263,
+    "training_majority_accuracy": 0.50223752151463
+  },
+  "test": {
+    "samples": 2910,
+    "up_fraction": 0.4962199330329895,
+    "accuracy": 0.5116838487972508,
+    "balanced_accuracy": 0.5110661607706348,
+    "training_majority_accuracy": 0.5037800687285223
+  },
+  "test_by_coin": {
+    "ETH-USD": {
+      "samples": 582,
+      "up_fraction": 0.5017182230949402,
+      "accuracy": 0.5360824742268041,
+      "balanced_accuracy": 0.5363486065186585,
+      "training_majority_accuracy": 0.49828178694158076
+    },
+    "BTC-USD": {
+      "samples": 582,
+      "up_fraction": 0.5017182230949402,
+      "accuracy": 0.5292096219931272,
+      "balanced_accuracy": 0.5292631081719414,
+      "training_majority_accuracy": 0.49828178694158076
+    },
+    "SOL-USD": {
+      "samples": 582,
+      "up_fraction": 0.4862543046474457,
+      "accuracy": 0.4845360824742268,
+      "balanced_accuracy": 0.48112081496625975,
+      "training_majority_accuracy": 0.5137457044673539
+    },
+    "BNB-USD": {
+      "samples": 582,
+      "up_fraction": 0.5257731676101685,
+      "accuracy": 0.4948453608247423,
+      "balanced_accuracy": 0.5009590792838874,
+      "training_majority_accuracy": 0.4742268041237113
+    },
+    "ADA-USD": {
+      "samples": 582,
+      "up_fraction": 0.465635746717453,
+      "accuracy": 0.5137457044673539,
+      "balanced_accuracy": 0.5087089616876876,
+      "training_majority_accuracy": 0.5343642611683849
+    }
+  }
+}

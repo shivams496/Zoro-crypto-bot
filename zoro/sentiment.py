@@ -1,33 +1,20 @@
-"""
-zoro/sentiment.py — FinBERT sentiment scorer (Phase 2 Step 3)
-
-Replaces VADER with ProsusAI/finbert — a BERT model fine-tuned on
-financial phrases. Same interface, better signal.
-
-VADER:   rule-based, 2014, generic English
-FinBERT: transformer, trained on financial news/SEC filings, knows
-         that "bearish divergence" is negative and "beat estimates" is positive
-
-Output
-------
-get_sentiment_score() → float in [-1.0, +1.0]
-    +1.0 = strongly bullish
-     0.0 = neutral
-    -1.0 = strongly bearish
-
-First call downloads ~440 MB model (once, cached at ~/.cache/huggingface).
-Subsequent calls are fast (~0.1s per headline on CPU).
-"""
+"""Cached financial-news sentiment using FinBERT on CPU."""
 from __future__ import annotations
 
+import logging
 import time
-import urllib.request
-from typing import Optional
+from threading import Lock
+
+import requests
+
+from .config import config
 
 # ── Module-level cache ────────────────────────────────────────────────────────
-_pipeline   = None          # transformers sentiment pipeline
-_last_score: float = 0.0    # last computed score (returned on feed failure)
+log = logging.getLogger(__name__)
+_classifier = None
+_last_score: float = 0.0
 _last_fetch: float = 0.0    # unix timestamp of last fetch
+_LOCK = Lock()
 _CACHE_TTL  = 300           # re-fetch headlines every 5 minutes
 
 
@@ -39,32 +26,22 @@ _FEEDS = [
 ]
 
 
-def _load_pipeline():
-    """Load FinBERT pipeline once and cache it."""
-    global _pipeline
-    if _pipeline is not None:
-        return _pipeline
-    try:
-        from transformers import pipeline
-        print("[INFO] Loading FinBERT model (first run: ~30s download)...")
-        _pipeline = pipeline(
-            "text-classification",
-            model="ProsusAI/finbert",
-            tokenizer="ProsusAI/finbert",
-            top_k=None,          # return all 3 labels with scores
-            device=-1,           # CPU; change to 0 for GPU
-            truncation=True,
-            max_length=512,
-        )
-        print("[INFO] FinBERT loaded ✅")
-        return _pipeline
-    except ImportError:
-        print("[WARN] sentiment: transformers not installed — "
-              "run: pip install transformers torch")
-        return None
-    except Exception as e:
-        print(f"[WARN] sentiment: FinBERT load failed ({e})")
-        return None
+def _load_classifier():
+    global _classifier
+    if _classifier is None:
+        try:
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+            checkpoint = "ProsusAI/finbert"
+            revision = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+            tokenizer = AutoTokenizer.from_pretrained(checkpoint, revision=revision, trust_remote_code=False)
+            model = AutoModelForSequenceClassification.from_pretrained(
+                checkpoint, revision=revision, use_safetensors=True, trust_remote_code=False,
+            ).eval()
+            _classifier = tokenizer, model
+        except Exception as exc:
+            log.warning("FinBERT load failed (%s)", type(exc).__name__)
+    return _classifier
 
 
 def _fetch_headlines(n: int = 8) -> list[str]:
@@ -72,25 +49,14 @@ def _fetch_headlines(n: int = 8) -> list[str]:
     headlines = []
     for url in _FEEDS:
         try:
-            # Use feedparser if available, else basic urllib
-            try:
-                import feedparser
-                feed = feedparser.parse(url)
-                for entry in feed.entries[:n]:
-                    title = getattr(entry, "title", "")
-                    if title:
-                        headlines.append(title)
-            except ImportError:
-                # Fallback: raw urllib (less reliable but no extra dep)
-                req = urllib.request.Request(
-                    url, headers={"User-Agent": "Mozilla/5.0"}
-                )
-                with urllib.request.urlopen(req, timeout=5) as r:
-                    html = r.read().decode("utf-8", errors="ignore")
-                import re
-                titles = re.findall(r"<title>([^<]{10,200})</title>", html)
-                headlines.extend(titles[1:n+1])   # skip feed title
-
+            import feedparser
+            with requests.get(url, timeout=(3, 5), stream=True) as response:
+                response.raise_for_status()
+                feed = feedparser.parse(response.raw.read(524_288, decode_content=True))
+            for entry in feed.entries[:n]:
+                title = entry.get("title")
+                if title and title not in headlines:
+                    headlines.append(title)
         except Exception:
             continue
 
@@ -101,69 +67,34 @@ def _fetch_headlines(n: int = 8) -> list[str]:
 
 
 def _finbert_score(headlines: list[str]) -> float:
-    """
-    Run FinBERT on a list of headlines.
-    Returns mean score in [-1, +1].
-    positive label → +score
-    negative label → -score
-    neutral  label → 0
-    """
-    pipe = _load_pipeline()
-    if pipe is None or not headlines:
+    classifier = _load_classifier() if headlines else None
+    if classifier is None:
         return 0.0
-
-    scores = []
     try:
-        results = pipe(headlines)
-        for result in results:
-            # result is a list of dicts: [{label, score}, ...]
-            label_scores = {r["label"].lower(): r["score"] for r in result}
-            pos = label_scores.get("positive", 0.0)
-            neg = label_scores.get("negative", 0.0)
-            # net score: positive pulls +, negative pulls -
-            net = pos - neg
-            scores.append(net)
-    except Exception as e:
-        print(f"[WARN] sentiment: FinBERT inference failed ({e})")
-        return 0.0
+        import torch
 
-    return float(sum(scores) / len(scores)) if scores else 0.0
+        tokenizer, model = classifier
+        tokens = tokenizer(headlines, return_tensors="pt", padding=True, truncation=True, max_length=512)
+        labels = {label.lower(): index for index, label in model.config.id2label.items()}
+        with torch.inference_mode():
+            probabilities = model(**tokens).logits.softmax(dim=-1)
+        score = (probabilities[:, labels["positive"]] - probabilities[:, labels["negative"]]).mean()
+        return float(score) if score.isfinite() else 0.0
+    except Exception as exc:
+        log.warning("FinBERT inference failed (%s)", type(exc).__name__)
+        return 0.0
 
 
 def get_sentiment_score(force_refresh: bool = False) -> float:
-    """
-    Return a sentiment score in [-1.0, +1.0] based on latest crypto headlines.
-
-    Uses a 5-minute cache so it doesn't re-fetch on every 60s scan.
-
-    Parameters
-    ----------
-    force_refresh : bypass cache and fetch fresh headlines
-
-    Returns
-    -------
-    float in [-1.0, +1.0]
-        > +0.15  → bullish  (+pts to LONG confidence)
-        < -0.15  → bearish  (+pts to SHORT confidence)
-        else     → neutral  (no effect)
-    """
+    """Fetch and score headlines at most once per cache interval per process."""
     global _last_score, _last_fetch
-
-    now = time.time()
-    if not force_refresh and (now - _last_fetch) < _CACHE_TTL:
-        return _last_score
-
-    headlines = _fetch_headlines(n=8)
-    if not headlines:
-        print("[WARN] sentiment: no headlines fetched — using neutral 0.0")
+    if not config.FINBERT_ENABLED:
         return 0.0
-
-    score = _finbert_score(headlines)
-    _last_score = float(max(-1.0, min(1.0, score)))
-    _last_fetch = now
-
-    label = "BULLISH" if score > 0.15 else "BEARISH" if score < -0.15 else "NEUTRAL"
-    print(f"[INFO] FinBERT sentiment: {label} ({score:+.3f})  "
-          f"[{len(headlines)} headlines]")
-
-    return _last_score
+    with _LOCK:
+        now = time.monotonic()
+        if not force_refresh and _last_fetch and now - _last_fetch < _CACHE_TTL:
+            return _last_score
+        headlines = _fetch_headlines()
+        _last_score = _finbert_score(headlines) if headlines else 0.0
+        _last_fetch = time.monotonic()
+        return _last_score

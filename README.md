@@ -4,236 +4,85 @@ sdk: docker
 app_port: 7860
 ---
 
-# ⚔️ ZORO — Crypto AI Trading Bot
+# ZORO Crypto Bot
 
-> **RL + LSTM + FinBERT · 5-Coin Paper Trader · Phase 4**
+ZORO is a paper-trading and model-evaluation project for BTC, ETH, SOL, BNB and ADA. It uses closed hourly candles from Yahoo Finance to score technical signals and simulate positions, stores fills in SQLite or PostgreSQL, and serves them through FastAPI and a Streamlit dashboard. The scanner never submits exchange orders.
 
-[![Live Demo](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Live%20Demo-green)](https://huggingface.co/spaces/shivams496/Zoro-crypto-bot)
-[![GitHub](https://img.shields.io/badge/GitHub-ZORO--Crypto--Bot-red)](https://github.com/shivams496/Zoro-crypto-bot)
-[![Python](https://img.shields.io/badge/Python-3.12-blue)](https://www.python.org/)
-[![Status](https://img.shields.io/badge/Status-Paper%20Trading%20Live-brightgreen)](https://huggingface.co/spaces/shivams496/Zoro-crypto-bot)
+The seven-gate signal engine combines RSI, SMA trend, MACD histogram, Bollinger Bands, an optional LSTM score, optional FinBERT sentiment and a PPO action or technical fallback. The 0–100 confidence score is a rule-based score. The explanation endpoint reports each gate's signed point contribution. Optional SHAP output describes the LSTM score in a separate field.
 
----
+## Run locally
 
-## Overview
+Use Python 3.12. The base install runs the scanner, API, dashboard and historical RSI simulation without downloading model weights.
 
-ZORO is an automated crypto **paper trading** system that combines a Reinforcement Learning agent (PPO), an LSTM price-direction model, and FinBERT news sentiment into a single signal engine, monitoring 5 coins in real time. Binance Testnet API credentials are present in configuration for planned future order-execution work but are not yet wired into the trading loop — all trades today are simulated, not sent to any exchange.
-
-It is built as a full-stack ML system, not a script: FastAPI backend, PostgreSQL persistence, SHAP-based explainability, and a live Streamlit terminal deployed on Hugging Face Spaces.
-
-**No real funds are used or at risk anywhere in this project.**
-
----
-
-## Live Demo
-
-🟢 **[huggingface.co/spaces/shivams496/Zoro-crypto-bot](https://huggingface.co/spaces/shivams496/Zoro-crypto-bot)**
-
-The dashboard reads directly from live model outputs and the real trade database — not static placeholders. You'll see:
-
-- Live signal generation across 5 coins via the 7-gate confidence engine
-- Actual LSTM and RL walk-forward validation results (below)
-- SHAP explainability for every fired signal
-- Real, timestamped paper trade history
-
----
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                          ZORO SYSTEM                          │
-├───────────────────┬───────────────────┬───────────────────────┤
-│     Data Layer     │      AI Layer      │    Execution Layer    │
-│                     │                    │                       │
-│  yfinance           │  LSTM (3-layer)    │  7-Gate Signal Engine │
-│  Binance WebSocket  │  PPO RL Agent      │  RSI 25 / 75          │
-│  FinBERT (news)     │  SHAP explainer    │  ATR stop-loss        │
-│  PostgreSQL         │                    │  Trailing stop 1.5%   │
-├───────────────────┴───────────────────┴───────────────────────┤
-│                     API + Dashboard Layer                      │
-│      FastAPI (:8000)   ·   Streamlit "Santoryu" Terminal        │
-└──────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Key Results (Verified Against Source Reports)
-
-Every number below is pulled directly from `retrain_report.txt` and `rl_train_report.txt` in this repo — nothing here is estimated or hardcoded into the dashboard.
-
-### LSTM — Direction Prediction
-
-| Metric | Value |
-|---|---|
-| Train accuracy | 50.0% |
-| Validation accuracy | 49.8% |
-| **Test accuracy** | **53.3%** |
-| Walk-forward window 1 | 55.3% |
-| Walk-forward window 2 | 54.9% |
-| Walk-forward window 3 | 49.7% |
-| Sequence length | 60 candles |
-| Prediction horizon | 4 hours |
-| Train / Val / Test split | 70 / 15 / 15 |
-
-Scaler fit on the training split only — no lookahead bias. A ~53–55% directional edge is modest by design; this is a 4h binary direction call on crypto, where anything durably above 50% is a real, non-trivial signal rather than noise.
-
-### RL Agent (PPO) — Per-Coin Evaluation
-
-PPO trained for 300,000 steps across a 10-feature observation space (RSI, MACD, Bollinger Bands, trend, volatility, sentiment, momentum, LSTM output, daily return, ATR), 3 discrete actions (HOLD / BUY / SELL), Sharpe-ratio reward.
-
-| Coin | Win Rate | Sharpe | Trades |
-|---|---|---|---|
-| BNB-USD | 97.6% | 2.465 | 84 |
-| ETH-USD | 88.1% | 1.211 | 67 |
-| BTC-USD | 88.1% | 1.105 | 42 |
-| SOL-USD | 84.4% | 0.979 | 45 |
-| ADA-USD | 68.2% | 0.277 | 66 |
-
-**Known limitation — flagged, not hidden:** walk-forward consistency across the 3 validation windows returned `consistent = NO`. Window 2 produced a flat 0.00 Sharpe across all 5 coins, which does not fit the pattern of the other two windows and has not yet been root-caused (leading hypothesis: an empty-trade edge case in that window's date range). This is disclosed here deliberately rather than suppressed — the per-coin final-model numbers above are real, but should be read alongside this open question, not instead of it.
-
----
-
-## 7-Gate Signal Engine
-
-A trade only fires once a composite confidence score crosses **70/100**:
-
-| Gate | Signal | Weight |
-|---|---|---|
-| RSI (25 / 75) | Oversold / Overbought | ±20 |
-| Price vs SMA-20 | Market structure | ±10 |
-| MACD Histogram | Momentum | ±10 |
-| Bollinger Bands | Volatility | ±15 |
-| LSTM (4h prediction) | Direction | ±15 |
-| FinBERT | News sentiment | ±10 |
-| Volume Ratio | Confirmation | ±5 |
-
----
-
-## Backtest — Upgrade H (Legacy Pipeline)
-
-This table comes from an earlier vectorbt-based backtest pipeline, separate from the RL/LSTM system above. It has **not** been re-audited in the current phase and is presented as-is for historical reference, not as a claim about the current model.
-
-| Coin | Return | Trades | Win Rate | Max Drawdown |
-|---|---|---|---|---|
-| **BNB** | **+16.9%** | 71 | 64.8% | −31.2% |
-| ETH | −15.3% | 65 | 58.5% | −45.3% |
-| BTC | −14.1% | 70 | 54.3% | −39.8% |
-| SOL | −12.0% | 78 | 62.8% | −46.5% |
-| ADA | −61.2% | 75 | 53.3% | −69.0% |
-
-Long-only bias in this run was later addressed with short-selling support (see Upgrade F below), but that fix was not re-run through this specific backtest.
-
----
-
-## Development History
-
-| Phase | Feature | Status |
-|---|---|---|
-| A | LSTM 3-layer network (60h sequence) | ✅ |
-| B | vectorbt backtesting (1yr, ETH + BTC) | ✅ |
-| C | Paper trading on Binance Testnet | ✅ |
-| D | PPO RL agent (300k steps) | ✅ |
-| E | Streamlit dashboard | ✅ |
-| F | Short selling + ATR stop-loss + trailing stop | ✅ |
-| G | Telegram alerts + 5-coin expansion | ✅ |
-| H | Full 5-coin legacy backtest | ✅ |
-| — | RL/LSTM retraining with corrected Sharpe calc | ✅ |
-| — | Live dashboard wired to real report/API data (no hardcoded metrics) | ✅ |
-
----
-
-## Project Structure
-
-```
-Zoro-crypto-bot/
-├── zoro/
-│   ├── config.py            # Coins, thresholds, settings
-│   ├── data.py              # yfinance + indicator computation
-│   ├── signals.py           # 7-gate signal engine
-│   ├── lstm_model.py        # LSTM training + inference
-│   ├── rl_agent.py          # PPO agent wrapper
-│   ├── sentiment.py         # FinBERT pipeline
-│   ├── explainability.py    # SHAP explanations
-│   ├── database.py          # PostgreSQL (SQLAlchemy)
-│   └── alerts.py            # Telegram + email
-├── api.py                   # FastAPI backend (:8000)
-├── trader.py                # Main trading loop
-├── dashboard.py             # Streamlit terminal (:7860 public)
-├── explain_dashboard.html   # SHAP explainability UI
-├── train_rl_agent.py        # PPO training script
-├── retrain_lstm.py          # LSTM retraining script
-├── backtest_runner.py       # vectorbt backtest runner
-├── gym_env.py                # Custom Gym environment
-├── retrain_report.txt        # LSTM training report (source of truth)
-├── rl_train_report.txt       # RL training report (source of truth)
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-└── .env.example
-```
-
----
-
-## Quick Start
-
-### Option 1 — Hosted demo (no setup)
-Visit **[huggingface.co/spaces/shivams496/Zoro-crypto-bot](https://huggingface.co/spaces/shivams496/Zoro-crypto-bot)**.
-
-### Option 2 — Local, with Docker
 ```bash
-git clone https://github.com/shivams496/Zoro-crypto-bot.git
-cd Zoro-crypto-bot
-cp .env.example .env        # add your API keys
-docker-compose up --build   # app + PostgreSQL
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+bash start.sh
 ```
 
-### Option 3 — Local, without Docker
+Open [Streamlit](http://localhost:7860) or [FastAPI docs](http://localhost:8000/docs). The scanner runs once per closed candle per asset. SQLite stores signals, closed fills and open-position history in `zoro_live.db`. Telegram and email delivery are optional and use variables documented in [`.env.example`](.env.example). Keep real credentials in your local `.env` or secret manager. Never commit them.
+
+For PostgreSQL, set `POSTGRES_PASSWORD` in the shell or local `.env` and run `docker compose up --build`. Compose publishes the API and dashboard on loopback and keeps PostgreSQL on its private network. It uses named volumes for the DB and the JSON snapshot. When reusing an existing database volume, supply its existing password. The base Docker image runs the same three processes as the local launcher.
+
+| API route | Response |
+| --- | --- |
+| `GET /` | API health |
+| `GET /signal?symbol=BTC-USD` | Latest stored snapshots, optionally filtered by asset |
+| `GET /trades?limit=50` | Recent paper fills, newest first |
+| `GET /status` | Recent data status and persisted open-position count |
+| `GET /backtest` | Realized paper P&L from the database |
+| `GET /explain?symbol=BTC-USD` | Fresh signal and gate explanation |
+
+Run `python backtest_runner.py` for the historical RSI and buy-and-hold simulations. They make decisions using closed bars, execute at the next hourly open, charge 0.1% per side, and liquidate at the final close. The running paper scanner simulates entries and stops at observed closes. Those fills, and any older database entries, are separate from historical model evaluation.
+
+## Verified model experiments
+
+The published artifacts were trained on CPU with seed 42 using Binance public spot **USDT-pair** hourly candles from January through June 2025. Files use the application's `*-USD` symbol labels. Live inference uses Yahoo Finance USD pairs, so the archive results do not establish live performance. The shared final holdout spans June 4 through June 30 (UTC) and contains 645 hourly candles per asset.
+
+| LSTM holdout statistic | Result |
+| --- | ---: |
+| Four-hour directional accuracy | 51.17% |
+| Balanced accuracy | 51.11% |
+| Training-majority baseline accuracy | 50.38% |
+| Labeled sequences across five assets | 2,910 |
+
+The LSTM trains on the first 70% of the shared calendar, selects an epoch on the next 15% and evaluates on the last 15%. Scaling is fitted on training rows and embedded in the model file. The 60-hour input and its four-hour label stay within one asset and one partition. Neighboring sequences overlap, so the small baseline margin does not establish a stable predictive edge. [LSTM report](models/lstm-report.json)
+
+| Asset | PPO net return | Buy-and-hold net return | PPO closed trades |
+| --- | ---: | ---: | ---: |
+| ETH | −6.14% | −5.61% | 7 |
+| BTC | −2.90% | +1.34% | 8 |
+| SOL | −9.05% | −1.32% | 6 |
+| BNB | −6.14% | −1.92% | 5 |
+| ADA | −18.49% | −17.92% | 5 |
+
+PPO used 101,120 final training steps and two expanding-window validation fits confined to the first 85% of the data. The final policy, cash and buy-and-hold each ran one pass over every asset's untouched holdout. Cash returned 0% on all five. The simulator is long-only, fills at the next open, includes 0.1% fees on both sides and rewards hourly changes in log equity. Reported Sharpe uses regular hourly equity returns. Slippage, liquidity, and shorting costs are outside this simulator. The PPO policy uses neutral sentiment and LSTM slots in both training and inference. [PPO report](models/ppo-report.json)
+
+Both artifacts are experimental and disabled by default. The evaluation covers one six-month market period, one seed, and individual models. It does not validate profitability of the combined seven-gate scanner. The [archived presentation](docs/archive/ZORO_Presentation.pptx) describes an earlier prototype and contains superseded results.
+
+## Reproduce the experiments
+
+On Linux x86-64, install the CPU-only PyTorch wheel before the rest of the model dependencies.
+
 ```bash
-git clone https://github.com/shivams496/Zoro-crypto-bot.git
-cd Zoro-crypto-bot
-pip install -r requirements.txt
-cp .env.example .env
-
-streamlit run dashboard.py   # dashboard only
-python trader.py             # or the full trading loop
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu'
+python -m pip install -r requirements-models.txt
+python scripts/download_evaluation_data.py data/binance-2025-h1
+TF_NUM_INTRAOP_THREADS=2 TF_NUM_INTEROP_THREADS=1 OMP_NUM_THREADS=2 \
+  python retrain_lstm.py --data-dir data/binance-2025-h1 --epochs 12 --output-dir runs/lstm
+python train_rl_agent.py --data-dir data/binance-2025-h1 --steps 100000 --fold-steps 30000 --output-dir runs/ppo
 ```
 
----
+The downloader validates the Binance archive checksums, and each report records the resulting CSV hashes. The trainers require new output directories, so retraining does not replace the published artifacts. To try inference, set `ZORO_LSTM_MODEL` and `ZORO_PPO_MODEL` to the matching files in `models/` and restart the local stack. Use trusted artifacts only. To run the models in Compose, set `INSTALL_MODELS=1` before building. Enable FinBERT with `ZORO_FINBERT=1`; first use downloads the model. SHAP attribution is optional and requires `shap==0.49.1` plus `ZORO_SHAP=1` in the local Python environment.
 
-## Environment Variables
+## Tests and deployment
 
-Create a `.env` file (never commit this — see `.gitignore`):
-
-```
-BINANCE_TESTNET_API_KEY=your_key_here
-BINANCE_TESTNET_SECRET=your_secret_here
-TELEGRAM_TOKEN=your_bot_token
-TELEGRAM_CHAT_ID=your_chat_id
-DATABASE_URL=postgresql://zoro:zoro@localhost:5432/zorodb
+```bash
+python -m pip install -r requirements.txt httpx2==2.18.0
+python -m unittest discover -s tests -v
 ```
 
----
+The regression suite exercises feature parity, split and label boundaries, next-open fills, fee accounting, scanner restart, API responses and dashboard rendering. The model reports and artifacts can be validated independently of market-data network access.
 
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Language | Python 3.12 |
-| ML / RL | TensorFlow/Keras, Stable-Baselines3 (PPO), SHAP |
-| NLP | FinBERT (HuggingFace Transformers) |
-| Data | yfinance, Binance WebSocket, VADER |
-| Backend | FastAPI, SQLAlchemy, PostgreSQL |
-| Dashboard | Streamlit |
-| Deployment | Docker, Hugging Face Spaces |
-| Exchange | Binance Testnet (paper trading only) |
-
----
-
-## Disclaimer
-
-This is a **paper trading** project built for educational purposes. No real money is used or at risk. Past backtest and validation performance does not guarantee future results, and the open walk-forward consistency issue noted above should be read as an active limitation, not a resolved one. This is not financial advice.
-
----
-
-**Builder:** Shivam · **Exchange:** Binance Testnet only · **Status:** Live paper-trading demo
+The [Hugging Face Space](https://huggingface.co/spaces/shivams496/Zoro-crypto-bot) is a separately hosted demo. Its deployed revision can differ from GitHub. The corrected model metrics above are local offline results.

@@ -1,30 +1,10 @@
-"""
-zoro/signals.py — 7-Gate signal engine (Phase 2 Step 3: FinBERT sentiment)
-
-Gates
------
-1. RSI (25 / 75 thresholds)
-2. SMC/ICT structure  (price vs SMA20 vs SMA50)
-3. MACD histogram direction
-4. Bollinger Band position
-5. LSTM probability
-6. Sentiment score  ← now FinBERT (was VADER)
-7. RL PPO agent
-
-Change vs Phase 1
------------------
-- Gate 6 now calls sentiment.get_sentiment_score() which uses
-  ProsusAI/finbert instead of VADER
-- sentiment_score parameter still accepted for manual override
-  (useful for testing or if you want to inject a custom score)
-- Everything else is identical — same SignalResult, same gates,
-  same confidence math, same stop-loss formula
-"""
+"""Seven-gate confidence scoring for simulated long and short signals."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Literal
 
+import numpy as np
 import pandas as pd
 
 from .config import config
@@ -47,8 +27,9 @@ class SignalResult:
     atr:        float = 0.0
     stop_loss:  float = 0.0
     rl_signal:  str   = "HOLD"
-    lstm_prob:  float = 0.528
-    sentiment:  float = 0.0    # ← new: logged for analysis
+    lstm_prob:  float = 0.5
+    sentiment:  float = 0.0
+    gate_points: dict[str, int] = field(default_factory=dict)
 
     @property
     def actionable(self) -> bool:
@@ -56,7 +37,7 @@ class SignalResult:
 
 
 def run_signal_engine(symbol: str, df: pd.DataFrame,
-                      sentiment_score: float | None = None) -> SignalResult | None:
+                      sentiment_score: float | None = None, *, use_models: bool = True) -> SignalResult | None:
     """
     Run the 7-gate signal engine on the latest bar of *df*.
 
@@ -83,91 +64,95 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
     sma50   = float(row["SMA_50"])
     atr     = float(row["ATR"])
 
-    scalars   = latest_scalars(df)
-    lstm_prob = get_lstm_prob(df)
+    if not np.isfinite([price, rsi, macd_h, bb_pos, sma20, sma50, atr]).all() or price <= 0:
+        return None
+    scalars = latest_scalars(df)
+    lstm_prob = get_lstm_prob(df) if use_models else 0.5
 
     # ── Gate 6 data: FinBERT sentiment ────────────────────────────────────
     # Fetched once per 5 min (cached), so all 5 coins share the same score
     # per scan cycle — this is correct since headlines affect all coins.
     if sentiment_score is None:
-        sentiment_score = get_sentiment_score()   # FinBERT live fetch
+        sentiment_score = get_sentiment_score() if use_models else 0.0
 
-    rl_signal = get_rl_signal(symbol, scalars, lstm_prob, sentiment_score)
+    sentiment_score = float(np.clip(np.nan_to_num(sentiment_score, nan=0.0), -1, 1))
+    rl_signal = get_rl_signal(symbol, scalars) if use_models else "HOLD"
 
-    confidence = 50
+    points = {}
     direction: Direction = "FLAT"
     gates: list[str] = []
 
     # ── Gate 1: RSI ───────────────────────────────────────────────────────
     if rsi < config.RSI_OVERSOLD:
-        confidence += 20
+        points["RSI"] = 20
         direction = "LONG"
         gates.append(f"RSI={rsi:.1f} oversold")
     elif rsi > config.RSI_OVERBOUGHT:
-        confidence += 20
+        points["RSI"] = 20
         direction = "SHORT"
         gates.append(f"RSI={rsi:.1f} overbought")
 
     # ── Gate 2: SMC/ICT structure ─────────────────────────────────────────
     if price > sma20 > sma50:
         if direction == "LONG":
-            confidence += 10
+            points["SMA trend"] = 10
         elif direction == "SHORT":
-            confidence -= 5
+            points["SMA trend"] = -5
         gates.append("SMC bullish structure")
     elif price < sma20 < sma50:
         if direction == "SHORT":
-            confidence += 10
+            points["SMA trend"] = 10
         elif direction == "LONG":
-            confidence -= 5
+            points["SMA trend"] = -5
         gates.append("SMC bearish structure")
 
     # ── Gate 3: MACD histogram ────────────────────────────────────────────
     if macd_h > 0 and direction == "LONG":
-        confidence += 10
+        points["MACD"] = 10
         gates.append("MACD bullish")
     elif macd_h < 0 and direction == "SHORT":
-        confidence += 10
+        points["MACD"] = 10
         gates.append("MACD bearish")
 
     # ── Gate 4: Bollinger Bands ───────────────────────────────────────────
     if bb_pos <= 0.1 and direction == "LONG":
-        confidence += 10
+        points["BB"] = 10
         gates.append(f"BB oversold ({bb_pos:.2f})")
     elif bb_pos >= 0.9 and direction == "SHORT":
-        confidence += 10
+        points["BB"] = 10
         gates.append(f"BB overbought ({bb_pos:.2f})")
 
     # ── Gate 5: LSTM ──────────────────────────────────────────────────────
     if lstm_prob > 0.60 and direction == "LONG":
-        confidence += 20
+        points["LSTM"] = 20
         gates.append(f"LSTM {lstm_prob:.0%} bullish")
     elif lstm_prob < 0.40 and direction == "SHORT":
-        confidence += 20
+        points["LSTM"] = 20
         gates.append(f"LSTM {lstm_prob:.0%} bearish")
 
     # ── Gate 6: FinBERT Sentiment ─────────────────────────────────────────
     # sentiment_score is in [-1, 1]
     # Scale to ±10 confidence points max
-    sent_pts = int(sentiment_score * 10)
-    confidence += sent_pts
+    direction_sign = {"LONG": 1, "SHORT": -1, "FLAT": 0}[direction]
+    sent_pts = int(sentiment_score * 10 * direction_sign)
     if sent_pts != 0:
+        points["FinBERT"] = sent_pts
         label = "bullish" if sentiment_score > 0.15 else \
                 "bearish" if sentiment_score < -0.15 else "neutral"
         gates.append(f"FinBERT {label} ({sentiment_score:+.2f}) {sent_pts:+d}pts")
 
     # ── Gate 7: RL agent ──────────────────────────────────────────────────
     if rl_signal == "BUY" and direction == "LONG":
-        confidence += 10
+        points["RL"] = 10
         gates.append("RL BUY")
     elif rl_signal == "SELL" and direction == "SHORT":
-        confidence += 10
+        points["RL"] = 10
         gates.append("RL SELL")
     elif rl_signal != "HOLD":
-        confidence -= 5
+        points["RL"] = -5
         gates.append(f"RL {rl_signal} (disagrees)")
 
-    confidence = max(0, min(confidence, 100))
+    confidence = max(0, min(50 + sum(points.values()), 100))
 
     # ── Stop-loss ─────────────────────────────────────────────────────────
     if direction == "LONG":
@@ -189,4 +174,5 @@ def run_signal_engine(symbol: str, df: pd.DataFrame,
         rl_signal=rl_signal,
         lstm_prob=lstm_prob,
         sentiment=sentiment_score,
+        gate_points=points,
     )

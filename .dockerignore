@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.venv
+**/__pycache__
+*.db*
+zoro_trade_log.json*
+zoro_explanations
+runs
+data
+tests
