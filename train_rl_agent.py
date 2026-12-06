@@ -124,7 +124,7 @@ def fetch_all_coins() -> dict[str, pd.DataFrame]:
 
 def make_multi_env(coin_data: dict[str, pd.DataFrame], n_envs: int):
     """
-    Create a vectorised env that randomly samples from all coins each episode.
+    Create vectorised workers covering every available coin.
     This forces the agent to generalise rather than memorise one coin.
     """
     from stable_baselines3.common.env_util import make_vec_env
@@ -133,12 +133,15 @@ def make_multi_env(coin_data: dict[str, pd.DataFrame], n_envs: int):
 
     symbols = list(coin_data.keys())
 
+    from itertools import count
+    env_index = count()
+
     def env_fn():
-        # Each reset picks a random coin — agent sees all 5 during training
-        sym = symbols[np.random.randint(len(symbols))]
+        # Assign each worker a coin; all coins have at least one worker.
+        sym = symbols[next(env_index) % len(symbols)]
         return ZoroCryptoEnv(coin_data[sym], window_size=WINDOW_SIZE)
 
-    return make_vec_env(env_fn, n_envs=n_envs)
+    return make_vec_env(env_fn, n_envs=max(n_envs, len(symbols)), seed=42)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -256,13 +259,14 @@ def walk_forward_validate(coin_data: dict[str, pd.DataFrame]) -> dict[str, list]
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def train_final(coin_data: dict[str, pd.DataFrame]):
-    """Train on full dataset of all coins and save."""
+    """Train on first 80% of each coin and save."""
     from stable_baselines3 import PPO
     from stable_baselines3.common.callbacks import EvalCallback
 
     print(f"\n[INFO] Final training on all {len(coin_data)} coins, {TOTAL_STEPS:,} steps...")
 
-    vec_env = make_multi_env(coin_data, n_envs=N_ENVS)
+    train_data = {sym: df.iloc[:int(len(df) * 0.8)].copy() for sym, df in coin_data.items()}
+    vec_env = make_multi_env(train_data, n_envs=N_ENVS)
 
     # Eval env: last 20% of BNB (your strongest signal coin)
     sys.path.insert(0, SCRIPT_DIR)
@@ -270,7 +274,7 @@ def train_final(coin_data: dict[str, pd.DataFrame]):
     from stable_baselines3.common.env_util import make_vec_env
 
     df_bnb = coin_data.get("BNB-USD", list(coin_data.values())[0])
-    df_eval = df_bnb.iloc[int(len(df_bnb) * 0.8):].reset_index(drop=True)
+    df_eval = df_bnb.iloc[int(len(df_bnb) * 0.7):int(len(df_bnb) * 0.8)].reset_index(drop=True)
     eval_env = make_vec_env(
         lambda: ZoroCryptoEnv(df_eval, window_size=min(WINDOW_SIZE, len(df_eval)-1)),
         n_envs=1
@@ -334,7 +338,7 @@ def write_report(wf_results: dict[str, list], final_per_coin: dict[str, dict]):
     if all_sharpes:
         lines.append(f"\n  Overall: consistent={'YES' if (max(all_sharpes)-min(all_sharpes)) < 1.5 else 'NO'}")
 
-    lines += ["", "Final Model — Per Coin Evaluation", "-" * 65]
+    lines += ["", "Final Model — Held-out Per Coin Evaluation", "-" * 65]
     for sym, m in final_per_coin.items():
         lines.append(f"  {sym:8s}  win={m['win_rate']:.1%}  "
                      f"sharpe={m['sharpe']:.3f}  trades={m['trades']}")
