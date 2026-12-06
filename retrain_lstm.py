@@ -103,66 +103,39 @@ def main():
     print("  ZORO Phase 2 — Proper LSTM retraining")
     print("=" * 60)
 
-    # 1. Collect data from all coins and concatenate
-    print("\n[1/5] Fetching data...")
-    all_feat   = []
-    all_close  = []
-
+    # Split each coin chronologically before pooling samples.
+    from sklearn.preprocessing import MinMaxScaler
+    splits = []
     for sym in COINS:
         df = fetch_and_build(sym)
-        if df is not None:
-            all_feat.append(df.values.astype(np.float32))
-            all_close.append(df['Close'].values.astype(np.float32))
-            print(f"      {sym}: {len(df)} rows")
+        if df is None:
+            continue
+        n = len(df)
+        a, b = int(n * TRAIN_FRAC), int(n * (TRAIN_FRAC + VAL_FRAC))
+        parts = [df.iloc[:a], df.iloc[a:b], df.iloc[b:]]
+        if any(len(p) <= SEQUENCE_LEN + HORIZON for p in parts):
+            print(f"Skipping {sym}: insufficient data for independent splits")
+            continue
+        splits.append(parts)
+    if not splits:
+        raise RuntimeError("No coins have sufficient data for all splits")
 
-    if not all_feat:
-        print("ERROR: No data fetched. Check internet connection.")
-        return
-
-    feat_all  = np.concatenate(all_feat,  axis=0)
-    close_all = np.concatenate(all_close, axis=0)
-    print(f"\n  Total rows: {len(feat_all)}")
-
-    # 2. Chronological split (no shuffle)
-    print("\n[2/5] Splitting data chronologically...")
-    n        = len(feat_all)
-    n_train  = int(n * TRAIN_FRAC)
-    n_val    = int(n * VAL_FRAC)
-
-    feat_train  = feat_all[:n_train]
-    feat_val    = feat_all[n_train:n_train + n_val]
-    feat_test   = feat_all[n_train + n_val:]
-
-    close_train = close_all[:n_train]
-    close_val   = close_all[n_train:n_train + n_val]
-    close_test  = close_all[n_train + n_val:]
-
-    print(f"  Train: {len(feat_train)} rows  |  Val: {len(feat_val)} rows  |  Test: {len(feat_test)} rows")
-
-    # 3. Fit scaler on TRAIN only ← the fix
-    print("\n[3/5] Fitting scaler on TRAIN set only...")
-    from sklearn.preprocessing import MinMaxScaler
     scaler = MinMaxScaler()
-    scaler.fit(feat_train)
-
-    feat_train_s = scaler.transform(feat_train)
-    feat_val_s   = scaler.transform(feat_val)
-    feat_test_s  = scaler.transform(feat_test)
-
-    # Save scaler
+    scaler.fit(np.concatenate([parts[0][FEATURES].to_numpy(dtype=np.float32)
+                               for parts in splits]))
+    pooled = []
+    for idx in range(3):
+        samples = []
+        for parts in splits:
+            part = parts[idx]
+            features = scaler.transform(part[FEATURES].to_numpy(dtype=np.float32))
+            samples.append(make_sequences(features, part["Close"].to_numpy(dtype=np.float32)))
+        pooled.append(tuple(np.concatenate([s[k] for s in samples], axis=0)
+                            for k in range(2)))
+    (X_train, y_train), (X_val, y_val), (X_test, y_test) = pooled
     with open(SCALER_PATH, 'wb') as f:
         pickle.dump(scaler, f)
-    print(f"  Scaler saved → {SCALER_PATH}")
-
-    # 4. Build sequences
-    print("\n[4/5] Building sequences...")
-    X_train, y_train = make_sequences(feat_train_s, close_train)
-    X_val,   y_val   = make_sequences(feat_val_s,   close_val)
-    X_test,  y_test  = make_sequences(feat_test_s,  close_test)
-
-    print(f"  X_train: {X_train.shape}  y_train: {y_train.shape}")
-    print(f"  X_val:   {X_val.shape}    y_val:   {y_val.shape}")
-    print(f"  X_test:  {X_test.shape}   y_test:  {y_test.shape}")
+    print(f"Train: {X_train.shape}; validation: {X_val.shape}; test: {X_test.shape}")
 
     # Class balance
     train_pos = y_train.mean()
@@ -219,7 +192,7 @@ def main():
     _, val_acc   = model.evaluate(X_val,   y_val,   verbose=0)
     _, test_acc  = model.evaluate(X_test,  y_test,  verbose=0)
 
-    # Walk-forward validation (3 windows)
+    # Pooled holdout slices (not walk-forward validation)
     wf_accs = []
     window  = len(X_test) // 3
     for w in range(3):
@@ -236,17 +209,17 @@ def main():
         f"Val accuracy    : {val_acc:.1%}",
         f"Test accuracy   : {test_acc:.1%}",
         "",
-        "Walk-forward validation (3 windows on test set):",
+        "Pooled holdout slices (not chronological walk-forward validation):",
         *[f"  Window {i+1}: {a:.1%}" for i, a in enumerate(wf_accs)],
         "",
-        "Consistent across windows = real signal.",
-        "Drops off = overfitting.",
+        "Slice consistency alone does not establish predictive value.",
+        "Compare against baselines and per-coin chronological holdouts.",
         "",
         f"Features: {FEATURES}",
         f"Sequence length: {SEQUENCE_LEN}",
         f"Horizon: {HORIZON}h",
         f"Train/Val/Test split: {TRAIN_FRAC}/{VAL_FRAC}/{1-TRAIN_FRAC-VAL_FRAC}",
-        "Scaler fitted on TRAIN only — no lookahead bias.",
+        "Scaler fitted on per-coin training partitions only.",
     ]
 
     for line in report_lines:
