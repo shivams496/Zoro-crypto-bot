@@ -1,0 +1,5 @@
+{
+  "schema": "lstm-hourly-v1",
+  "market_source": "binance-usdt",
+  "sha256": "31a404b2c71923c11a6eb0cfa6e2d7dd1d3e4edc2dea36f0bd9a564a4e99c1e2"
+}

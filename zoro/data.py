@@ -1,6 +1,9 @@
 """Hourly market data and causal technical features shared by all entry points."""
 from datetime import timedelta
 import logging
+from threading import Lock
+
+from .artifacts import YAHOO_USD
 
 import numpy as np
 import pandas as pd
@@ -8,6 +11,7 @@ import pandas as pd
 from .config import config
 
 log = logging.getLogger(__name__)
+_DOWNLOAD_LOCK = Lock()
 OHLCV = ["Open", "High", "Low", "Close", "Volume"]
 HOUR = pd.Timedelta(hours=1)
 PPO_FEATURES = (
@@ -46,11 +50,14 @@ def normalize_hourly(raw: pd.DataFrame) -> pd.DataFrame:
 def download_hourly(symbol: str, period: str) -> pd.DataFrame:
     import yfinance as yf
 
-    raw = yf.download(symbol, period=period, interval="1h", auto_adjust=False,
-                      progress=False, threads=False, timeout=10)
+    with _DOWNLOAD_LOCK:
+        raw = yf.download(symbol, period=period, interval="1h", auto_adjust=False,
+                          progress=False, threads=False, timeout=10)
     if raw.empty:
         raise ValueError("Provider returned no candles")
-    return normalize_hourly(raw)
+    bars = normalize_hourly(raw)
+    bars.attrs["market_source"] = YAHOO_USD
+    return bars
 
 
 def fetch_crypto_data(symbol: str) -> pd.DataFrame | None:

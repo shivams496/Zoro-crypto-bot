@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from zoro.artifacts import BINANCE_USDT, YAHOO_USD, LSTM_SCHEMA, write_manifest
 from zoro.config import config
 from zoro.lstm_model import FEATURES, SEQUENCE_LEN
 from zoro.training_data import calendar_splits, describe_partition, load_training_data
@@ -37,7 +38,7 @@ def pool(samples):
     return tuple(np.concatenate(values) for values in zip(*samples.values()))
 
 
-def train(frames, sources, output_dir, epochs, seed):
+def train(frames, sources, output_dir, epochs, seed, market_source="unknown"):
     import tensorflow as tf
     from sklearn.metrics import accuracy_score, balanced_accuracy_score
     from sklearn.preprocessing import MinMaxScaler
@@ -106,7 +107,9 @@ def train(frames, sources, output_dir, epochs, seed):
         "validation": metrics(pool(validation)), "test": metrics(pool(test)),
         "test_by_coin": {symbol: metrics(values) for symbol, values in test.items()},
     }
-    model.save(output_dir / "lstm-hourly-v1.keras")
+    artifact = output_dir / "lstm-hourly-v1.keras"
+    model.save(artifact)
+    write_manifest(artifact, LSTM_SCHEMA, market_source)
     (output_dir / "lstm-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 
@@ -114,15 +117,19 @@ def train(frames, sources, output_dir, epochs, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, help="Directory with one hourly OHLCV CSV per coin")
+    parser.add_argument("--market-source", choices=(BINANCE_USDT, YAHOO_USD), help="Provider and quote for CSV inputs")
     parser.add_argument("--output-dir", type=Path, required=True, help="A new directory for this run")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     if args.epochs < 1:
         parser.error("--epochs must be positive")
+    if args.market_source and args.data_dir is None:
+        parser.error("--market-source applies to CSV inputs")
+    market_source = (args.market_source or "unknown") if args.data_dir else YAHOO_USD
     frames, sources = load_training_data(args.data_dir, period="180d")
     args.output_dir.mkdir(parents=True, exist_ok=False)
-    train(frames, sources, args.output_dir, args.epochs, args.seed)
+    train(frames, sources, args.output_dir, args.epochs, args.seed, market_source)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,24 @@ scan_candles = Table(
     Column("timestamp", DateTime(timezone=True), primary_key=True),
 )
 
+scanner_state = Table(
+    "scanner_state", metadata,
+    Column("symbol", String(20), primary_key=True),
+    Column("checked_at", DateTime(timezone=True)),
+    Column("last_candle_at", DateTime(timezone=True)),
+    Column("outcome", String(20)),
+)
+
+
+def check_database():
+    with get_engine().connect() as conn:
+        conn.execute(select(scanner_state.c.symbol).limit(1))
+
+
+def read_scanner_state():
+    with get_engine().connect() as conn:
+        return {row["symbol"]: dict(row) for row in conn.execute(select(scanner_state)).mappings()}
+
 
 def init_db():
     try:
@@ -71,28 +89,88 @@ def init_db():
             elif conn.dialect.name == "sqlite":
                 conn.exec_driver_sql("BEGIN IMMEDIATE")
             metadata.create_all(conn)
+            conn.execute(text("""
+                INSERT INTO scanner_state (symbol, last_candle_at)
+                SELECT symbol, MAX(timestamp) FROM scan_candles GROUP BY symbol
+                ON CONFLICT (symbol) DO NOTHING
+            """))
             conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_trades_symbol_ts ON trades (symbol, timestamp DESC)")
             conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS idx_signals_symbol_ts ON signals (symbol, timestamp DESC)")
     except (SQLAlchemyError, ValueError, ImportError) as exc:
         raise RuntimeError(f"Database initialization failed ({type(exc).__name__})") from None
 
 
+def _claim(conn, signal):
+    return conn.execute(text("""
+        INSERT INTO scan_candles (symbol, timestamp) VALUES (:symbol, :timestamp)
+        ON CONFLICT (symbol, timestamp) DO NOTHING
+    """).bindparams(bindparam("symbol", type_=String),
+                    bindparam("timestamp", type_=DateTime(timezone=True))), {
+        "symbol": signal["symbol"], "timestamp": signal["timestamp"],
+    }).rowcount == 1
+
+
+def _write_scan(conn, signal, trade):
+    conn.execute(signals_table.insert().values(**signal))
+    if trade is not None:
+        conn.execute(trades_table.insert().values(**trade))
+
+
 def record_scan(signal: dict, trade: dict | None = None):
-    """Commit one signal and its paper fill per symbol and candle."""
+    """Import an already computed signal and fill into an offline database."""
     with get_engine().begin() as conn:
-        claim = conn.execute(text("""
-            INSERT INTO scan_candles (symbol, timestamp) VALUES (:symbol, :timestamp)
-            ON CONFLICT (symbol, timestamp) DO NOTHING
-        """).bindparams(bindparam("symbol", type_=String),
-                        bindparam("timestamp", type_=DateTime(timezone=True))), {
-            "symbol": signal["symbol"], "timestamp": signal["timestamp"],
-        })
-        if claim.rowcount == 0:
+        if not _claim(conn, signal):
             return False
-        conn.execute(signals_table.insert().values(**signal))
-        if trade is not None:
-            conn.execute(trades_table.insert().values(**trade))
+        _write_scan(conn, signal, trade)
     return True
+
+
+def save_scan_status(symbol, checked_at, outcome):
+    """Store the latest attempt separately from the market candle timestamp."""
+    with get_engine().begin() as conn:
+        _lock_symbol(conn, symbol)
+        _save_status(conn, symbol, checked_at, outcome)
+
+
+def _lock_symbol(conn, symbol):
+    conn.execute(text("""
+        INSERT INTO scanner_state (symbol) VALUES (:symbol)
+        ON CONFLICT (symbol) DO NOTHING
+    """), {"symbol": symbol})
+    # A write lock serializes both PostgreSQL rows and SQLite transactions.
+    conn.execute(scanner_state.update().where(scanner_state.c.symbol == symbol).values(symbol=symbol))
+
+
+def _save_status(conn, symbol, checked_at, outcome):
+    cols = scanner_state.c
+    conn.execute(scanner_state.update().where(
+        cols.symbol == symbol, (cols.checked_at.is_(None) | (cols.checked_at <= checked_at)),
+    ).values(checked_at=checked_at, outcome=outcome))
+
+
+def process_candle(signal, checked_at, decide_trade):
+    """Order candles per symbol and compute each fill from the committed position."""
+    symbol = signal["symbol"]
+    candle = signal["timestamp"]
+    cols = trades_table.c
+    with get_engine().begin() as conn:
+        _lock_symbol(conn, symbol)
+        previous = conn.scalar(select(func.max(scan_candles.c.timestamp)).where(
+            scan_candles.c.symbol == symbol))
+        if previous is not None and candle <= as_utc(previous):
+            _save_status(conn, symbol, checked_at, "ok")
+            return None
+
+        position = conn.execute(select(trades_table).where(
+            cols.symbol == symbol, (cols.take_profit.is_not(None) | (cols.action == "CLOSE")),
+        ).order_by(cols.timestamp.desc(), cols.id.desc()).limit(1)).mappings().first()
+        trade = decide_trade(position if position and position["action"] in ("LONG", "SHORT") else None)
+        if not _claim(conn, signal):
+            return None
+        _write_scan(conn, signal, trade)
+        conn.execute(scanner_state.update().where(scanner_state.c.symbol == symbol).values(last_candle_at=candle))
+        _save_status(conn, symbol, checked_at, "ok")
+    return trade
 
 
 def fetch_scan_watermarks():

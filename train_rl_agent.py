@@ -8,6 +8,7 @@ import numpy as np
 
 from gym_env import ZoroCryptoEnv
 from zoro.data import PPO_FEATURES
+from zoro.artifacts import BINANCE_USDT, YAHOO_USD, PPO_SCHEMA, write_manifest
 from zoro.config import config
 from zoro.training_data import calendar_splits, describe_partition, load_training_data
 
@@ -27,9 +28,9 @@ def portfolio_metrics(equity, trade_returns):
     }
 
 
-def evaluate_on_coin(policy, df):
+def evaluate_on_coin(policy, df, *, slippage_bps=0):
     """Run one deterministic pass over a complete slice using the training execution rules."""
-    env = ZoroCryptoEnv(df, window_size=len(df))
+    env = ZoroCryptoEnv(df, window_size=len(df), slippage_bps=slippage_bps)
     obs, _ = env.reset()
     done = False
     while not done:
@@ -71,7 +72,7 @@ def fit(frames, steps, seed):
         env.close()
 
 
-def train(frames, sources, output_dir, steps, fold_steps, seed):
+def train(frames, sources, output_dir, steps, fold_steps, seed, market_source="unknown"):
     import torch
 
     torch.set_num_threads(1)
@@ -92,11 +93,14 @@ def train(frames, sources, output_dir, steps, fold_steps, seed):
         "seed": seed, "requested_steps": steps, "steps": model.num_timesteps,
         "requested_fold_steps": fold_steps, "features": PPO_FEATURES,
         "fee_per_side": config.FEE_RATE,
+        "market_source": market_source,
         "source_files": sources, "walk_forward": folds,
         "train": describe_partition(dev), "test": describe_partition(test),
         "test_by_coin": evaluate(model, test),
     }
-    model.save(output_dir / "ppo-hourly-v1.zip")
+    artifact = output_dir / "ppo-hourly-v1.zip"
+    model.save(artifact)
+    write_manifest(artifact, PPO_SCHEMA, market_source)
     (output_dir / "ppo-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 
@@ -104,6 +108,7 @@ def train(frames, sources, output_dir, steps, fold_steps, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, help="Directory with one hourly OHLCV CSV per coin")
+    parser.add_argument("--market-source", choices=(BINANCE_USDT, YAHOO_USD), help="Provider and quote for CSV inputs")
     parser.add_argument("--output-dir", type=Path, required=True, help="A new directory for this run")
     parser.add_argument("--steps", type=int, default=300_000)
     parser.add_argument("--fold-steps", type=int, default=100_000)
@@ -111,9 +116,12 @@ def main():
     args = parser.parse_args()
     if min(args.steps, args.fold_steps) < 1:
         parser.error("Step budgets must be positive")
+    if args.market_source and args.data_dir is None:
+        parser.error("--market-source applies to CSV inputs")
+    market_source = (args.market_source or "unknown") if args.data_dir else YAHOO_USD
     frames, sources = load_training_data(args.data_dir, period="360d")
     args.output_dir.mkdir(parents=True, exist_ok=False)
-    train(frames, sources, args.output_dir, args.steps, args.fold_steps, args.seed)
+    train(frames, sources, args.output_dir, args.steps, args.fold_steps, args.seed, market_source)
 
 
 if __name__ == "__main__":

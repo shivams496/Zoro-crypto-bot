@@ -86,7 +86,7 @@ class MarketPipelineTests(unittest.TestCase):
     def test_bearish_sentiment_supports_short_signal(self):
         bars = compute_indicators(candles())
         bars.loc[bars.index[-1], "RSI"] = 90
-        with patch("zoro.signals.get_rl_signal", return_value="HOLD"):
+        with patch("zoro.signals.get_rl_prediction", return_value=("HOLD", "disabled")):
             bullish = run_signal_engine("BTC-USD", bars, sentiment_score=0.6)
             bearish = run_signal_engine("BTC-USD", bars, sentiment_score=-0.6)
         self.assertEqual(bearish.direction, "SHORT")

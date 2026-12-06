@@ -2,19 +2,52 @@ name: Regression checks
 on:
   pull_request:
   push:
-    branches: [main, fix/lstm-input-consistency]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: zoro
+          POSTGRES_PASSWORD: zoro-ci-only
+          POSTGRES_DB: zoro_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U zoro -d zoro_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt httpx2==2.18.0
       - run: python -m compileall -q zoro scripts gym_env.py train_rl_agent.py retrain_lstm.py api.py trader.py dashboard.py
       - run: bash -n start.sh
-      - run: python -m unittest discover -s tests -v
+      - name: Audit resolved Python dependencies
+        run: |
+          python -m pip freeze > "$RUNNER_TEMP/zoro-resolved.txt"
+          pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/zoro-resolved.txt"
+      - name: Reject tracked credential files
+        run: |
+          python - <<'PY'
+          from pathlib import PurePosixPath
+          from subprocess import check_output
+          files = check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          forbidden = [path for path in files if
+              (PurePosixPath(path).name.startswith(".env.")
+               and PurePosixPath(path).name != ".env.example")
+              or PurePosixPath(path).name == ".env"
+              or PurePosixPath(path).suffix in (".pem", ".key", ".p12", ".pfx")]
+          if forbidden:
+              raise SystemExit("Tracked credential-file paths: " + ", ".join(forbidden))
+          PY
+      - name: Test SQLite and PostgreSQL
+        env:
+          ZORO_TEST_POSTGRES_URL: postgresql://zoro:zoro-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/zoro_test
+        run: python -m unittest discover -s tests -v

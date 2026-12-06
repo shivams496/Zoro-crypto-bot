@@ -18,8 +18,10 @@ services:
     build:
       context: .
       args:
+        GIT_REVISION: "${ZORO_REVISION:-}"
         INSTALL_MODELS: "${INSTALL_MODELS:-0}"
     restart: unless-stopped
+    init: true
     depends_on:
       db:
         condition: service_healthy
@@ -37,7 +39,7 @@ services:
     volumes:
       - zoro_runtime:/app/data
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3).close(); urlopen('http://127.0.0.1:7860/_stcore/health', timeout=3).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close(); urlopen('http://127.0.0.1:7860/_stcore/health', timeout=3).close()"]
       interval: 15s
       timeout: 8s
       retries: 5

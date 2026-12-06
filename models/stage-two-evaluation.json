@@ -1,0 +1,1321 @@
+{
+  "first_shared_bar_open_utc": "2026-05-08T03:00:00+00:00",
+  "last_shared_bar_open_utc": "2026-06-30T23:00:00+00:00",
+  "shared_bars_per_asset": 1293,
+  "fee_bps_per_side": 10.0,
+  "slippage_bps_per_side": [
+    0,
+    5,
+    15
+  ],
+  "csv_sha256": {
+    "binance-usdt": {
+      "ETH-USD": "7fb4346ca4e4ada137020a26983be7abe679edc9b60e850aede78ce798ea2a0c",
+      "BTC-USD": "24ce463301c19251d23b9409046b55b9a05fe6d07996545ea1f53b609487a11a",
+      "SOL-USD": "3468ecbb2dc58e3f4dc1ce4b86091e56e837ad2e8459fa9d16c865ac201a6598",
+      "BNB-USD": "baee9b136e239882a7194c6cef07d335ae120dbbe3e4c6f3fc6b77c5391d1452",
+      "ADA-USD": "99a3e5ed3c8d30671657831e2fc19835100ccdd93c4816abc1531773ac49bab6"
+    },
+    "yahoo-usd": {
+      "ETH-USD": "991df9a4146f8b548c1b943874798474378416128e1c7ae0b67a4d2644229aba",
+      "BTC-USD": "76dc38d72a46162a161ff54f92f0b4056365363ce4ab85b6ad37f35a74415b9a",
+      "SOL-USD": "eecf27bb1eff7ebd1ea1c27afc578a3a84c8f82aaef427e1e0f9182fab0280e8",
+      "BNB-USD": "751a16dc048ce23ea43ccede30c0b32d1ad69f691f64202d5eef47aff815756f",
+      "ADA-USD": "a35c5743bd8bfca0512b7805d5c03d2ae4293a857764faf0b9e28f4699c7f56d"
+    }
+  },
+  "artifact_sha256": {
+    "lstm": "31a404b2c71923c11a6eb0cfa6e2d7dd1d3e4edc2dea36f0bd9a564a4e99c1e2",
+    "ppo": "66f053be339ba51d80236f346a98894c996ccb5d21246908f83541c71a81a5a4"
+  },
+  "markets": {
+    "binance-usdt": {
+      "pooled_direction": {
+        "samples": 5905,
+        "accuracy": 0.5124470787468247,
+        "balanced_accuracy": 0.5085764801011932,
+        "training_majority_accuracy": 0.543268416596105,
+        "trailing_four_hour_direction_accuracy": 0.4724809483488569,
+        "brier": 0.25755682587623596,
+        "constant_half_brier": 0.25
+      },
+      "assets": {
+        "ETH-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5385266723116003,
+            "balanced_accuracy": 0.5338056691808051,
+            "training_majority_accuracy": 0.5275190516511431,
+            "trailing_four_hour_direction_accuracy": 0.44961896697713805,
+            "brier": 0.2559156119823456,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.3063816717170824,
+                "max_drawdown": -0.3440605896113631,
+                "hourly_sharpe_annualized": -4.183509202265611,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.24980745162438456,
+                "max_drawdown": -0.3073152955121855,
+                "hourly_sharpe_annualized": -4.142944064275803,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.14135124571517577,
+                "max_drawdown": -0.22583654757933413,
+                "hourly_sharpe_annualized": -2.7487268565336787,
+                "closed_trades": 29,
+                "win_rate": 0.41379310344827586
+              },
+              "ppo": {
+                "total_return": -0.2641795436504777,
+                "max_drawdown": -0.3278079424863295,
+                "hourly_sharpe_annualized": -4.053665112305981,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.3070749434095189,
+                "max_drawdown": -0.3440605896113632,
+                "hourly_sharpe_annualized": -4.195853749376779,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.2565288932628381,
+                "max_drawdown": -0.31145896065799095,
+                "hourly_sharpe_annualized": -4.278754264285956,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.16589446490973403,
+                "max_drawdown": -0.2413363889883381,
+                "hourly_sharpe_annualized": -3.29896929456321,
+                "closed_trades": 29,
+                "win_rate": 0.3448275862068966
+              },
+              "ppo": {
+                "total_return": -0.2729566220629225,
+                "max_drawdown": -0.3338305292131545,
+                "hourly_sharpe_annualized": -4.220258246809906,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.3084594100943654,
+                "max_drawdown": -0.3440605896113632,
+                "hourly_sharpe_annualized": -4.220397237030812,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.2697916645175439,
+                "max_drawdown": -0.3201365562161127,
+                "hourly_sharpe_annualized": -4.548026230418852,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.21289640511174346,
+                "max_drawdown": -0.27532343299934825,
+                "hourly_sharpe_annualized": -4.381580300631799,
+                "closed_trades": 29,
+                "win_rate": 0.27586206896551724
+              },
+              "ppo": {
+                "total_return": -0.29019795820079275,
+                "max_drawdown": -0.3457143176049986,
+                "hourly_sharpe_annualized": -4.550589918734514,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              }
+            }
+          }
+        },
+        "BTC-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.4928027095681626,
+            "balanced_accuracy": 0.4970171029063385,
+            "training_majority_accuracy": 0.5427603725656224,
+            "trailing_four_hour_direction_accuracy": 0.46147332768839966,
+            "brier": 0.25907042622566223,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.2717148984034682,
+                "max_drawdown": -0.2881754924995482,
+                "hourly_sharpe_annualized": -4.853275369471222,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.08502177226631624,
+                "max_drawdown": -0.20891750982936574,
+                "hourly_sharpe_annualized": -1.4975151725189715,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              },
+              "lstm_threshold": {
+                "total_return": -0.16396159765195362,
+                "max_drawdown": -0.19238204751148302,
+                "hourly_sharpe_annualized": -3.617420450541276,
+                "closed_trades": 31,
+                "win_rate": 0.3548387096774194
+              },
+              "ppo": {
+                "total_return": -0.2197509247184628,
+                "max_drawdown": -0.2656791962184262,
+                "hourly_sharpe_annualized": -4.383018897310594,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.272442819544494,
+                "max_drawdown": -0.2881754924995481,
+                "hourly_sharpe_annualized": -4.868766474427584,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.09593589619586895,
+                "max_drawdown": -0.21207551982254969,
+                "hourly_sharpe_annualized": -1.7262507813719734,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              },
+              "lstm_threshold": {
+                "total_return": -0.18948119286389997,
+                "max_drawdown": -0.2085639506162722,
+                "hourly_sharpe_annualized": -4.265515136693476,
+                "closed_trades": 31,
+                "win_rate": 0.3548387096774194
+              },
+              "ppo": {
+                "total_return": -0.22751453337830885,
+                "max_drawdown": -0.27080149331588244,
+                "hourly_sharpe_annualized": -4.565774675419582,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.273896481333862,
+                "max_drawdown": -0.2881754924995481,
+                "hourly_sharpe_annualized": -4.89946364244151,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.11737515769921503,
+                "max_drawdown": -0.21835377595684569,
+                "hourly_sharpe_annualized": -2.181680799866224,
+                "closed_trades": 12,
+                "win_rate": 0.4166666666666667
+              },
+              "lstm_threshold": {
+                "total_return": -0.23820729491760528,
+                "max_drawdown": -0.2461345389557914,
+                "hourly_sharpe_annualized": -5.539300717012172,
+                "closed_trades": 31,
+                "win_rate": 0.3548387096774194
+              },
+              "ppo": {
+                "total_return": -0.24281078687445934,
+                "max_drawdown": -0.28093915418441795,
+                "hourly_sharpe_annualized": -4.9272503473699745,
+                "closed_trades": 10,
+                "win_rate": 0.3
+              }
+            }
+          }
+        },
+        "SOL-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5105842506350551,
+            "balanced_accuracy": 0.5047732387052104,
+            "training_majority_accuracy": 0.5385266723116003,
+            "trailing_four_hour_direction_accuracy": 0.48433530906011857,
+            "brier": 0.25816211104393005,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.2165931415023974,
+                "max_drawdown": -0.3640447090776142,
+                "hourly_sharpe_annualized": -2.248278396076164,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.1372661125748036,
+                "max_drawdown": -0.30956434530662424,
+                "hourly_sharpe_annualized": -1.787914624184189,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.09089744107721165,
+                "max_drawdown": -0.21084140673987473,
+                "hourly_sharpe_annualized": -1.3166738486986826,
+                "closed_trades": 34,
+                "win_rate": 0.4411764705882353
+              },
+              "ppo": {
+                "total_return": -0.3069225764008987,
+                "max_drawdown": -0.3739883374778529,
+                "hourly_sharpe_annualized": -4.32221860061251,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.21737615685321954,
+                "max_drawdown": -0.3640447090776141,
+                "hourly_sharpe_annualized": -2.2589349825730087,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.1467041815764637,
+                "max_drawdown": -0.3123205720266744,
+                "hourly_sharpe_annualized": -1.9404078467378914,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.12128737424187441,
+                "max_drawdown": -0.22825992909318626,
+                "hourly_sharpe_annualized": -1.8682829058948405,
+                "closed_trades": 34,
+                "win_rate": 0.3235294117647059
+              },
+              "ppo": {
+                "total_return": -0.313132288112562,
+                "max_drawdown": -0.37835511791686205,
+                "hourly_sharpe_annualized": -4.434513417510443,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.21893984202710315,
+                "max_drawdown": -0.3640447090776141,
+                "hourly_sharpe_annualized": -2.280180531247793,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.16527171791153228,
+                "max_drawdown": -0.31780006618597556,
+                "hourly_sharpe_annualized": -2.244031049241013,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.17905358659741355,
+                "max_drawdown": -0.2688287217224946,
+                "hourly_sharpe_annualized": -2.9663750581480857,
+                "closed_trades": 34,
+                "win_rate": 0.3235294117647059
+              },
+              "ppo": {
+                "total_return": -0.32538531215405575,
+                "max_drawdown": -0.38699751767145896,
+                "hourly_sharpe_annualized": -4.657476320369416,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            }
+          }
+        },
+        "BNB-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5165114309906859,
+            "balanced_accuracy": 0.5120967046114732,
+            "training_majority_accuracy": 0.5266723116003387,
+            "trailing_four_hour_direction_accuracy": 0.48602878916172737,
+            "brier": 0.2532823085784912,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.16378820329316535,
+                "max_drawdown": -0.26732700025674627,
+                "hourly_sharpe_annualized": -2.3949785260993606,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.2007722795028044,
+                "max_drawdown": -0.2369571698466949,
+                "hourly_sharpe_annualized": -4.0134866586608755,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.16406603885807236,
+                "max_drawdown": -0.2088657634086748,
+                "hourly_sharpe_annualized": -3.75095394706963,
+                "closed_trades": 32,
+                "win_rate": 0.375
+              },
+              "ppo": {
+                "total_return": -0.19832803399232102,
+                "max_drawdown": -0.23454284962753347,
+                "hourly_sharpe_annualized": -3.894704748503612,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.1646239971929221,
+                "max_drawdown": -0.26732700025674627,
+                "hourly_sharpe_annualized": -2.409773853858597,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.20793305774672033,
+                "max_drawdown": -0.2422798190948181,
+                "hourly_sharpe_annualized": -4.181383419049103,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.19039245860945753,
+                "max_drawdown": -0.22994059899169095,
+                "hourly_sharpe_annualized": -4.439613672486456,
+                "closed_trades": 32,
+                "win_rate": 0.34375
+              },
+              "ppo": {
+                "total_return": -0.20551071175201407,
+                "max_drawdown": -0.239502091151097,
+                "hourly_sharpe_annualized": -4.062831085444633,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.16629308136617615,
+                "max_drawdown": -0.26732700025674627,
+                "hourly_sharpe_annualized": -2.439234894125843,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.22206272946943495,
+                "max_drawdown": -0.25281400170332624,
+                "hourly_sharpe_annualized": -4.513818457342784,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.24058413117080124,
+                "max_drawdown": -0.27149335184959067,
+                "hourly_sharpe_annualized": -5.789654755814886,
+                "closed_trades": 32,
+                "win_rate": 0.28125
+              },
+              "ppo": {
+                "total_return": -0.2196835956729386,
+                "max_drawdown": -0.2493238393544468,
+                "hourly_sharpe_annualized": -4.3964362463970925,
+                "closed_trades": 9,
+                "win_rate": 0.2222222222222222
+              }
+            }
+          }
+        },
+        "ADA-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5038103302286198,
+            "balanced_accuracy": 0.498920693818653,
+            "training_majority_accuracy": 0.5808636748518204,
+            "trailing_four_hour_direction_accuracy": 0.4809483488569009,
+            "brier": 0.26135361194610596,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.46446917725752523,
+                "max_drawdown": -0.5016146393972012,
+                "hourly_sharpe_annualized": -5.406072612108995,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.32624260529908744,
+                "max_drawdown": -0.40879786656251493,
+                "hourly_sharpe_annualized": -3.864197406307367,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.2679440194535272,
+                "max_drawdown": -0.3367645061930684,
+                "hourly_sharpe_annualized": -4.088713097973624,
+                "closed_trades": 34,
+                "win_rate": 0.3235294117647059
+              },
+              "ppo": {
+                "total_return": -0.38779905561325223,
+                "max_drawdown": -0.45623553139919437,
+                "hourly_sharpe_annualized": -4.8358490218692625,
+                "closed_trades": 13,
+                "win_rate": 0.6153846153846154
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.46500444044867195,
+                "max_drawdown": -0.5016146393972014,
+                "hourly_sharpe_annualized": -5.4151718661561,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.3316111620448169,
+                "max_drawdown": -0.4123344592699608,
+                "hourly_sharpe_annualized": -3.9501262970471647,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.29241555140913034,
+                "max_drawdown": -0.3544322777776041,
+                "hourly_sharpe_annualized": -4.55316393996303,
+                "closed_trades": 34,
+                "win_rate": 0.29411764705882354
+              },
+              "ppo": {
+                "total_return": -0.39570616100605516,
+                "max_drawdown": -0.4616460787116955,
+                "hourly_sharpe_annualized": -4.972479157818455,
+                "closed_trades": 13,
+                "win_rate": 0.5384615384615384
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.4660733634464691,
+                "max_drawdown": -0.5016146393972014,
+                "hourly_sharpe_annualized": -5.433261062494924,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.3422202955498309,
+                "max_drawdown": -0.4193443101294725,
+                "hourly_sharpe_annualized": -4.121175056622017,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.33893186666238173,
+                "max_drawdown": -0.3883684488257667,
+                "hourly_sharpe_annualized": -5.46921014332949,
+                "closed_trades": 34,
+                "win_rate": 0.29411764705882354
+              },
+              "ppo": {
+                "total_return": -0.41121532481794576,
+                "max_drawdown": -0.4723062120170969,
+                "hourly_sharpe_annualized": -5.243925610359315,
+                "closed_trades": 13,
+                "win_rate": 0.46153846153846156
+              }
+            }
+          }
+        }
+      }
+    },
+    "yahoo-usd": {
+      "pooled_direction": {
+        "samples": 5905,
+        "accuracy": 0.5141405588484336,
+        "balanced_accuracy": 0.512379426387683,
+        "training_majority_accuracy": 0.543268416596105,
+        "trailing_four_hour_direction_accuracy": 0.472311600338696,
+        "brier": 0.2592190206050873,
+        "constant_half_brier": 0.25
+      },
+      "assets": {
+        "ETH-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5300592718035563,
+            "balanced_accuracy": 0.5278560299875243,
+            "training_majority_accuracy": 0.5241320914479255,
+            "trailing_four_hour_direction_accuracy": 0.45131244707874685,
+            "brier": 0.25662538409233093,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.3070217790523738,
+                "max_drawdown": -0.3440441216545084,
+                "hourly_sharpe_annualized": -4.179637955905527,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.22014211946380335,
+                "max_drawdown": -0.30319909347261975,
+                "hourly_sharpe_annualized": -3.384075247365666,
+                "closed_trades": 10,
+                "win_rate": 0.5
+              },
+              "lstm_threshold": {
+                "total_return": -0.12707787895372324,
+                "max_drawdown": -0.20666797404804604,
+                "hourly_sharpe_annualized": -2.4166891875603933,
+                "closed_trades": 33,
+                "win_rate": 0.36363636363636365
+              },
+              "ppo": {
+                "total_return": -0.2721114338821853,
+                "max_drawdown": -0.33441561161159905,
+                "hourly_sharpe_annualized": -4.189440160094078,
+                "closed_trades": 13,
+                "win_rate": 0.23076923076923078
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.30771441095736884,
+                "max_drawdown": -0.3440441216545084,
+                "hourly_sharpe_annualized": -4.1919655492254595,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.22790183567057432,
+                "max_drawdown": -0.3073673818890329,
+                "hourly_sharpe_annualized": -3.530231037116889,
+                "closed_trades": 10,
+                "win_rate": 0.5
+              },
+              "lstm_threshold": {
+                "total_return": -0.1554141906920914,
+                "max_drawdown": -0.22780135601583384,
+                "hourly_sharpe_annualized": -3.044381793759854,
+                "closed_trades": 33,
+                "win_rate": 0.3333333333333333
+              },
+              "ppo": {
+                "total_return": -0.2815127451007998,
+                "max_drawdown": -0.34103828747915643,
+                "hourly_sharpe_annualized": -4.369053333712392,
+                "closed_trades": 13,
+                "win_rate": 0.23076923076923078
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.3090975999838196,
+                "max_drawdown": -0.3440441216545085,
+                "hourly_sharpe_annualized": -4.21647633964535,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.24319042005928104,
+                "max_drawdown": -0.3161202261335285,
+                "hourly_sharpe_annualized": -3.8206747750789467,
+                "closed_trades": 10,
+                "win_rate": 0.5
+              },
+              "lstm_threshold": {
+                "total_return": -0.20935721289519327,
+                "max_drawdown": -0.2683942548912479,
+                "hourly_sharpe_annualized": -4.2826919518398565,
+                "closed_trades": 33,
+                "win_rate": 0.2727272727272727
+              },
+              "ppo": {
+                "total_return": -0.29995267583307206,
+                "max_drawdown": -0.3540866176219317,
+                "hourly_sharpe_annualized": -4.725053108840653,
+                "closed_trades": 13,
+                "win_rate": 0.23076923076923078
+              }
+            }
+          }
+        },
+        "BTC-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.48010160880609654,
+            "balanced_accuracy": 0.48442843114602585,
+            "training_majority_accuracy": 0.541913632514818,
+            "trailing_four_hour_direction_accuracy": 0.45977984758679086,
+            "brier": 0.2616698741912842,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.2724901508472285,
+                "max_drawdown": -0.2910096124120948,
+                "hourly_sharpe_annualized": -4.824793832821893,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.12857905119284152,
+                "max_drawdown": -0.21622810432310824,
+                "hourly_sharpe_annualized": -2.4320534493382517,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              },
+              "lstm_threshold": {
+                "total_return": -0.2394103020630881,
+                "max_drawdown": -0.26807864484662747,
+                "hourly_sharpe_annualized": -5.751342229904189,
+                "closed_trades": 33,
+                "win_rate": 0.3939393939393939
+              },
+              "ppo": {
+                "total_return": -0.21570975965910355,
+                "max_drawdown": -0.26524194100348497,
+                "hourly_sharpe_annualized": -4.243657240960122,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.27321729712324316,
+                "max_drawdown": -0.2910096124120948,
+                "hourly_sharpe_annualized": -4.840172060116489,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.13724983522688772,
+                "max_drawdown": -0.21857589675629363,
+                "hourly_sharpe_annualized": -2.6236746361558465,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              },
+              "lstm_threshold": {
+                "total_return": -0.2641001412435855,
+                "max_drawdown": -0.28616420210957794,
+                "hourly_sharpe_annualized": -6.444843122083239,
+                "closed_trades": 33,
+                "win_rate": 0.36363636363636365
+              },
+              "ppo": {
+                "total_return": -0.22351357858647147,
+                "max_drawdown": -0.2703672881998991,
+                "hourly_sharpe_annualized": -4.424961505519113,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.27466941150370205,
+                "max_drawdown": -0.2910096124120949,
+                "hourly_sharpe_annualized": -4.8706497318890625,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.15433345141701305,
+                "max_drawdown": -0.22325040887989878,
+                "hourly_sharpe_annualized": -3.0047674376919997,
+                "closed_trades": 10,
+                "win_rate": 0.4
+              },
+              "lstm_threshold": {
+                "total_return": -0.31110147844659497,
+                "max_drawdown": -0.324039431510574,
+                "hourly_sharpe_annualized": -7.796022358889858,
+                "closed_trades": 33,
+                "win_rate": 0.15151515151515152
+              },
+              "ppo": {
+                "total_return": -0.23888905638051072,
+                "max_drawdown": -0.280510985592334,
+                "hourly_sharpe_annualized": -4.783744636235229,
+                "closed_trades": 10,
+                "win_rate": 0.3
+              }
+            }
+          }
+        },
+        "SOL-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5224386113463166,
+            "balanced_accuracy": 0.5203738964860655,
+            "training_majority_accuracy": 0.5385266723116003,
+            "trailing_four_hour_direction_accuracy": 0.48348856900931414,
+            "brier": 0.2592000663280487,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.21747527735073657,
+                "max_drawdown": -0.3639878873697605,
+                "hourly_sharpe_annualized": -2.2590298383495955,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.13946328000095332,
+                "max_drawdown": -0.3112517132105852,
+                "hourly_sharpe_annualized": -1.8308910312439681,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.15353982097138807,
+                "max_drawdown": -0.2858297678889391,
+                "hourly_sharpe_annualized": -2.3250970596343947,
+                "closed_trades": 34,
+                "win_rate": 0.35294117647058826
+              },
+              "ppo": {
+                "total_return": -0.3135921075146415,
+                "max_drawdown": -0.37753028258913224,
+                "hourly_sharpe_annualized": -4.444523009572458,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.2182574110065577,
+                "max_drawdown": -0.3639878873697604,
+                "hourly_sharpe_annualized": -2.2696858651080247,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.14887731260149573,
+                "max_drawdown": -0.3140012039394222,
+                "hourly_sharpe_annualized": -1.9837555765797887,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.18183571345871052,
+                "max_drawdown": -0.30554917599984144,
+                "hourly_sharpe_annualized": -2.8455992600563413,
+                "closed_trades": 34,
+                "win_rate": 0.3235294117647059
+              },
+              "ppo": {
+                "total_return": -0.31974206274880634,
+                "max_drawdown": -0.3818723559858388,
+                "hourly_sharpe_annualized": -4.5562440176949615,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.21981933543156307,
+                "max_drawdown": -0.3639878873697604,
+                "hourly_sharpe_annualized": -2.2909301352888143,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.16739756206559053,
+                "max_drawdown": -0.31946730666606493,
+                "hourly_sharpe_annualized": -2.2880570850894237,
+                "closed_trades": 11,
+                "win_rate": 0.5454545454545454
+              },
+              "lstm_threshold": {
+                "total_return": -0.23562150250127112,
+                "max_drawdown": -0.343369607792152,
+                "hourly_sharpe_annualized": -3.8774111489458942,
+                "closed_trades": 34,
+                "win_rate": 0.29411764705882354
+              },
+              "ppo": {
+                "total_return": -0.3318771751078534,
+                "max_drawdown": -0.3904658574412615,
+                "hourly_sharpe_annualized": -4.7779576739036935,
+                "closed_trades": 9,
+                "win_rate": 0.2222222222222222
+              }
+            }
+          }
+        },
+        "BNB-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5241320914479255,
+            "balanced_accuracy": 0.5191817071906566,
+            "training_majority_accuracy": 0.5317527519051651,
+            "trailing_four_hour_direction_accuracy": 0.48433530906011857,
+            "brier": 0.25602033734321594,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.16433687553472465,
+                "max_drawdown": -0.2679726440820016,
+                "hourly_sharpe_annualized": -2.4045670446984113,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.21595849205153284,
+                "max_drawdown": -0.25103362721014555,
+                "hourly_sharpe_annualized": -4.315861048709049,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.08704962321217158,
+                "max_drawdown": -0.17217549280988897,
+                "hourly_sharpe_annualized": -1.7818357275192687,
+                "closed_trades": 31,
+                "win_rate": 0.45161290322580644
+              },
+              "ppo": {
+                "total_return": -0.1957330204011043,
+                "max_drawdown": -0.23317290111372047,
+                "hourly_sharpe_annualized": -3.819794412049802,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.16517212103643897,
+                "max_drawdown": -0.2679726440820017,
+                "hourly_sharpe_annualized": -2.419378802958381,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.22298320757185042,
+                "max_drawdown": -0.2562580853184784,
+                "hourly_sharpe_annualized": -4.48054363420174,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.11491691256010805,
+                "max_drawdown": -0.19018876098984594,
+                "hourly_sharpe_annualized": -2.441666123317061,
+                "closed_trades": 31,
+                "win_rate": 0.3870967741935484
+              },
+              "ppo": {
+                "total_return": -0.20293894850158234,
+                "max_drawdown": -0.23814101825566603,
+                "hourly_sharpe_annualized": -3.987840648550856,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.16684011005633814,
+                "max_drawdown": -0.2679726440820017,
+                "hourly_sharpe_annualized": -2.448872719646298,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.23684439987058858,
+                "max_drawdown": -0.26659793549047317,
+                "hourly_sharpe_annualized": -4.8062420318573,
+                "closed_trades": 9,
+                "win_rate": 0.4444444444444444
+              },
+              "lstm_threshold": {
+                "total_return": -0.16812560860133818,
+                "max_drawdown": -0.22504796696251672,
+                "hourly_sharpe_annualized": -3.742791664446752,
+                "closed_trades": 31,
+                "win_rate": 0.3548387096774194
+              },
+              "ppo": {
+                "total_return": -0.21715771007316842,
+                "max_drawdown": -0.24798034456818618,
+                "hourly_sharpe_annualized": -4.321471631226057,
+                "closed_trades": 9,
+                "win_rate": 0.3333333333333333
+              }
+            }
+          }
+        },
+        "ADA-USD": {
+          "direction": {
+            "samples": 1181,
+            "accuracy": 0.5139712108382727,
+            "balanced_accuracy": 0.5134344831645867,
+            "training_majority_accuracy": 0.5800169348010161,
+            "trailing_four_hour_direction_accuracy": 0.4826418289585097,
+            "brier": 0.26257944107055664,
+            "constant_half_brier": 0.25
+          },
+          "trading": {
+            "0": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.46558181327538917,
+                "max_drawdown": -0.5025108028069767,
+                "hourly_sharpe_annualized": -5.435054721827746,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.36373829699805793,
+                "max_drawdown": -0.43955358795985566,
+                "hourly_sharpe_annualized": -4.433014421210264,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.12842172851205558,
+                "max_drawdown": -0.22682670116227222,
+                "hourly_sharpe_annualized": -1.5941330325818805,
+                "closed_trades": 33,
+                "win_rate": 0.36363636363636365
+              },
+              "ppo": {
+                "total_return": -0.3927920560530661,
+                "max_drawdown": -0.45793412613607154,
+                "hourly_sharpe_annualized": -4.917866613774951,
+                "closed_trades": 13,
+                "win_rate": 0.5384615384615384
+              }
+            },
+            "5": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.4661159643865582,
+                "max_drawdown": -0.5025108028069766,
+                "hourly_sharpe_annualized": -5.444128373201954,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.3688080848542885,
+                "max_drawdown": -0.4429061988210694,
+                "hourly_sharpe_annualized": -4.517997650436858,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.1567144169544894,
+                "max_drawdown": -0.24255704199598582,
+                "hourly_sharpe_annualized": -2.039154450048382,
+                "closed_trades": 33,
+                "win_rate": 0.30303030303030304
+              },
+              "ppo": {
+                "total_return": -0.40063467252100493,
+                "max_drawdown": -0.46332777214714604,
+                "hourly_sharpe_annualized": -5.053516128398256,
+                "closed_trades": 13,
+                "win_rate": 0.46153846153846156
+              }
+            },
+            "15": {
+              "cash": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "hourly_sharpe_annualized": null,
+                "closed_trades": 0,
+                "win_rate": null
+              },
+              "buy_hold": {
+                "total_return": -0.4671826665556428,
+                "max_drawdown": -0.5025108028069767,
+                "hourly_sharpe_annualized": -5.462165365465452,
+                "closed_trades": 1,
+                "win_rate": 0.0
+              },
+              "rsi": {
+                "total_return": -0.378826802874106,
+                "max_drawdown": -0.44955138080021284,
+                "hourly_sharpe_annualized": -4.687034687205786,
+                "closed_trades": 8,
+                "win_rate": 0.625
+              },
+              "lstm_threshold": {
+                "total_return": -0.21057439474295847,
+                "max_drawdown": -0.28093757548716547,
+                "hourly_sharpe_annualized": -2.922259253405452,
+                "closed_trades": 33,
+                "win_rate": 0.2727272727272727
+              },
+              "ppo": {
+                "total_return": -0.416017346391245,
+                "max_drawdown": -0.473954605655719,
+                "hourly_sharpe_annualized": -5.3228678769708715,
+                "closed_trades": 13,
+                "win_rate": 0.46153846153846156
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "feed_comparison": {
+    "ETH-USD": {
+      "median_absolute_close_difference_bps_relative_to_yahoo": 10.663392779719505,
+      "hourly_return_correlation": 0.9994292890024391
+    },
+    "BTC-USD": {
+      "median_absolute_close_difference_bps_relative_to_yahoo": 10.929593007609206,
+      "hourly_return_correlation": 0.999263675836111
+    },
+    "SOL-USD": {
+      "median_absolute_close_difference_bps_relative_to_yahoo": 10.436649757831207,
+      "hourly_return_correlation": 0.9993083521002457
+    },
+    "BNB-USD": {
+      "median_absolute_close_difference_bps_relative_to_yahoo": 9.562006249723698,
+      "hourly_return_correlation": 0.9981570534552853
+    },
+    "ADA-USD": {
+      "median_absolute_close_difference_bps_relative_to_yahoo": 10.998196666488491,
+      "hourly_return_correlation": 0.9972879195779742
+    }
+  }
+}
