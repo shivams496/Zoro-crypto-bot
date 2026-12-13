@@ -177,13 +177,16 @@ class ApplicationTests(unittest.TestCase):
             self.assertEqual(len(page.exception), 0, page.exception)
             self.assertEqual(overview.selectbox(key="overview_market").value, "BTC-USD")
             self.assertEqual(page.tabs[2].selectbox(key="chart_coin").value, "BTC-USD")
-            self.assertEqual(self._metric_value(overview, "Markets with quotes"), "4 of 5")
-            self.assertEqual(self._metric_value(overview, "Scanner status"), "degraded")
-            self.assertEqual(len(overview.get("vega_lite_chart")), 1)
+            self.assertEqual(self._metric_value(overview, "Tracked pairs"), "4 of 5")
+            self.assertEqual(self._metric_value(overview, "Scanner status"), "Degraded")
+            self.assertEqual(len(overview.get("plotly_chart")), 1)
             self.assertEqual(overview.dataframe[0].value.iloc[0]["Market"], "BTC-USD")
-            overview.selectbox(key="overview_market").set_value("ETH-USD").run()
+            overview.button(key="overview_card_ETH-USD").click().run()
+            self.assertEqual(page.tabs[0].selectbox(key="overview_market").value, "ETH-USD")
             self.assertIn("ETH candles are currently unavailable", page.tabs[0].info[0].value)
-            self.assertEqual(len(page.tabs[0].get("vega_lite_chart")), 0)
+            self.assertEqual(len(page.tabs[0].get("plotly_chart")), 0)
+            page.tabs[0].selectbox(key="overview_market").set_value("BTC-USD").run()
+            self.assertEqual(len(page.tabs[0].get("plotly_chart")), 1)
 
     @staticmethod
     def _metric_value(tab, label):
