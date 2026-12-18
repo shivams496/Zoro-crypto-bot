@@ -1,0 +1,47 @@
+"""Regression tests for the terminal's pure presentation functions."""
+from unittest import TestCase
+import pandas as pd
+
+from zoro.data import HOUR
+from zoro.ui import ASSETS, hero, market_card, terminal_style
+
+
+class TerminalPresentationTests(TestCase):
+    def frame(self, closes, rsi=50):
+        return pd.DataFrame({"Close": closes, "RSI": rsi}, index=pd.date_range(
+            "2026-01-01", periods=len(closes), freq="h", tz="UTC"))
+
+    def test_hero_uses_truthful_scanner_state_and_paper_label(self):
+        for state, label in (("recent", "Scanner recent"), ("degraded", "Scanner degraded"),
+                             ("awaiting_data", "Awaiting scanner data"), (None, "Scanner unavailable")):
+            markup = hero(state, "18 Dec 2026, 07:00 UTC")
+            self.assertIn(label, markup)
+            self.assertIn("Paper trading only", markup)
+            self.assertEqual('scanner-pill good' in markup, state == "recent")
+        self.assertIn("&lt;script&gt;", hero(None, "<script>"))
+
+    def test_market_cards_display_actual_candle_change(self):
+        positive = market_card("BTC", self.frame([100, 102]), HOUR)
+        self.assertIn("$102.00", positive)
+        self.assertIn("+2.00% · 1h", positive)
+        self.assertIn("02:00 UTC", positive)
+        self.assertIn('class="microchart g"', positive)
+        negative = market_card("ADA", self.frame([.5, .49]), HOUR)
+        self.assertIn("$0.4900", negative)
+        self.assertIn("-2.00% · 1h", negative)
+        self.assertIn('class="microchart r"', negative)
+
+    def test_no_missing_or_invalid_market_data_is_invented(self):
+        for frame in (None, self.frame([5]), self.frame([2, float("nan")])):
+            markup = market_card("ETH", frame, HOUR)
+            self.assertIn("Candles unavailable", markup)
+            self.assertNotIn("microchart", markup)
+            self.assertNotIn('class="coin-price"', markup)
+
+    def test_local_artwork_and_accessibility_styles_are_packaged(self):
+        self.assertTrue((ASSETS / "terminal-hero.webp").is_file())
+        css = terminal_style()
+        self.assertIn("data:image/webp;base64,", css)
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertIn("focus-visible", css)
+        self.assertNotIn("fonts.googleapis.com", css)
