@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import logging
 import os
-from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,10 +16,11 @@ from zoro.database import (
 )
 from zoro.explainability import explain_trade
 from zoro.signals import run_signal_engine
+from zoro.public_work import MarketWork, WorkBusy
 
 log = logging.getLogger(__name__)
 _start_time = datetime.now(timezone.utc)
-_explanation_lock = Lock()
+_explanation_work = MarketWork(config.COINS, ttl=60, failure_ttl=30, cooldown=5)
 
 
 @asynccontextmanager
@@ -106,26 +106,34 @@ def get_status():
     }
 
 
+def _compute_explanation(symbol):
+    df = fetch_crypto_data(symbol)
+    if df is None:
+        return None
+    result = run_signal_engine(symbol, df)
+    if result is None:
+        return None
+    explanation = explain_trade(symbol, df, result, output_dir=None)
+    explanation["candle_closed_at"] = as_utc((df.index[-1] + HOUR).to_pydatetime()).isoformat()
+    return explanation
+
+
 @app.get("/explain")
 def explain(symbol: str = Query("BNB-USD", max_length=20)):
     if symbol not in config.COINS:
         raise HTTPException(status_code=404, detail="Unknown symbol")
-    if not _explanation_lock.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail="Explanation busy", headers={"Retry-After": "5"})
     try:
-        df = fetch_crypto_data(symbol)
-        if df is None:
-            raise HTTPException(status_code=503, detail="Market data unavailable")
-        result = run_signal_engine(symbol, df)
-        if result is None:
-            raise HTTPException(status_code=503, detail="No signal available")
-        explanation = explain_trade(symbol, df, result, output_dir=None)
-        explanation["candle_closed_at"] = as_utc((df.index[-1] + HOUR).to_pydatetime()).isoformat()
+        explanation = _explanation_work.get(symbol, lambda: _compute_explanation(symbol))
+        if explanation is None:
+            raise HTTPException(status_code=503, detail="Market data or signal unavailable")
         return explanation
+    except WorkBusy as exc:
+        raise HTTPException(
+            status_code=429, detail="Analysis busy; try again shortly",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
     except HTTPException:
         raise
     except Exception as exc:
         log.warning("Explanation generation failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=500, detail="Explanation unavailable") from exc
-    finally:
-        _explanation_lock.release()
+        raise HTTPException(status_code=500, detail="Explanation unavailable") from None

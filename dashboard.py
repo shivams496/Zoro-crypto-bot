@@ -15,10 +15,11 @@ from datetime import datetime, timezone
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from zoro.backtest import run_backtest
+from zoro.backtest import run_backtests
 from zoro.config import config
 from zoro.data import HOUR, PPO_FEATURES, fetch_crypto_data
 from zoro.signals import run_signal_engine
+from zoro.public_work import MarketWork, WorkBusy
 from zoro.ui import hero, market_card, terminal_style
 
 # NOTE: the live trading scanner runs as its own separate process (trader.py,
@@ -43,8 +44,13 @@ def fetch_data(symbol: str):
     return fetch_crypto_data(symbol)
 
 
+@st.cache_resource
+def historical_work():
+    return MarketWork(config.COINS, ttl=300, failure_ttl=30, cooldown=5)
+
+
 def historical_backtests(symbol):
-    return [run_backtest(symbol, strategy) for strategy in ("rsi", "buy_hold")]
+    return historical_work().get(symbol, lambda: run_backtests(symbol, ("rsi", "buy_hold")))
 
 
 def read_report(name):
@@ -91,8 +97,13 @@ def api_explain(symbol="BNB-USD"):
     """Request a fresh signal when the user asks to see an explanation."""
     try:
         r = _req.get(f"{API_BASE}/explain", params={"symbol": symbol}, timeout=45)
+        if r.status_code == 429:
+            raise WorkBusy(5)
         if r.ok: return r.json()
-    except Exception: pass
+    except WorkBusy:
+        raise
+    except Exception:
+        pass
     return None
 
 @st.cache_data(ttl=30)
@@ -259,7 +270,7 @@ with t2:
 
     # ── Section B: the REAL 7-gate engine, on demand per coin ──────────────────
     st.markdown('<div class="st2">Decision engine · Seven signal gates</div>', unsafe_allow_html=True)
-    st.caption("Request a fresh signal explanation from FastAPI. Enabled models contribute when data is available.")
+    st.caption("Request a signal explanation from FastAPI. Results are shared for up to one minute; enabled models contribute when available.")
     sig_col1, sig_col2 = st.columns([1, 3])
     with sig_col1:
         full_scan_coin = st.selectbox("Coin", list(COINS.keys()), format_func=lambda x: COINS[x], key="full_scan_coin")
@@ -267,7 +278,10 @@ with t2:
 
     if run_full:
         with st.spinner(f"Computing signal for {COINS[full_scan_coin]}"):
-            st.session_state["full_signal"] = (full_scan_coin, api_explain(full_scan_coin))
+            try:
+                st.session_state["full_signal"] = (full_scan_coin, api_explain(full_scan_coin))
+            except WorkBusy:
+                st.info("Analysis is busy. Try again in a few seconds.")
     full_result_coin, full_sig = st.session_state.get("full_signal", (None, None))
     if full_result_coin == full_scan_coin:
         if full_sig and "error" not in full_sig:
@@ -398,10 +412,13 @@ with t4:
 
     st.subheader("Historical simulation")
     backtest_symbol = st.selectbox("Asset", COINS, format_func=COINS.get, key="historical_coin")
-    st.caption("Hourly candles, next-open execution, 0.1% fee per side and liquidation at the final close.")
+    st.caption("Hourly candles, next-open execution, 0.1% fee per side and liquidation at the final close. Results are shared for five minutes.")
     if st.button("Run RSI and buy-and-hold"):
         with st.spinner("Downloading historical candles"):
-            st.session_state["backtest_results"] = (backtest_symbol, historical_backtests(backtest_symbol))
+            try:
+                st.session_state["backtest_results"] = (backtest_symbol, historical_backtests(backtest_symbol) or [])
+            except WorkBusy:
+                st.info("Historical simulation is busy. Try again in a few seconds.")
     tested_symbol, results = st.session_state.get("backtest_results", (None, []))
     if tested_symbol == backtest_symbol:
         rows = [{key: value for key, value in asdict(result).items() if key != "trade_log"}
@@ -467,7 +484,10 @@ with t6:
             key="shap_coin_selector"
         )
         if st.button("Fetch explanation"):
-            st.session_state["explanation"] = (shap_coin, api_explain(shap_coin))
+            try:
+                st.session_state["explanation"] = (shap_coin, api_explain(shap_coin))
+            except WorkBusy:
+                st.info("Analysis is busy. Try again in a few seconds.")
         selected, cached = st.session_state.get("explanation", (None, None))
         shap_data = cached if selected == shap_coin else None
 

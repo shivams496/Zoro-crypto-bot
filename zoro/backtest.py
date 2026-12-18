@@ -144,10 +144,12 @@ def _simulate(df: pd.DataFrame, strategy: Strategy) -> tuple[list[dict], pd.Seri
     return trades, pd.Series(equity, index=df.index, dtype=float)
 
 
-def run_backtest(symbol: str, strategy: Strategy = "rsi") -> BacktestResult | None:
-    """Simulate an RSI rule or buy-and-hold on continuous closed hourly data."""
-    if strategy not in ("rsi", "buy_hold"):
-        raise ValueError(f"Unknown strategy: {strategy}")
+def run_backtests(symbol: str, strategies: tuple[Strategy, ...]) -> list[BacktestResult] | None:
+    """Use the same validated candle download for all requested strategies."""
+    if not strategies or any(strategy not in ("rsi", "buy_hold") for strategy in strategies):
+        raise ValueError("Unknown or missing strategy")
+    if symbol not in config.COINS:
+        raise ValueError("Unknown market")
     try:
         df = compute_indicators(download_hourly(symbol, config.BACKTEST_PERIOD)).dropna()
     except Exception as exc:
@@ -155,8 +157,17 @@ def run_backtest(symbol: str, strategy: Strategy = "rsi") -> BacktestResult | No
         return None
     if len(df) < 2:
         return None
-    trade_log, equity = _simulate(df, strategy)
-    return _compute_metrics(trade_log, equity, symbol, strategy)
+    results = []
+    for strategy in strategies:
+        trade_log, equity = _simulate(df, strategy)
+        results.append(_compute_metrics(trade_log, equity, symbol, strategy))
+    return results
+
+
+def run_backtest(symbol: str, strategy: Strategy = "rsi") -> BacktestResult | None:
+    """Simulate one strategy on continuous closed hourly data."""
+    results = run_backtests(symbol, (strategy,))
+    return results[0] if results else None
 
 
 def print_backtest_summary(result: BacktestResult) -> None:

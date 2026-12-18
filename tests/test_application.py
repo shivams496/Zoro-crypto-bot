@@ -14,7 +14,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from streamlit import cache_data
 from streamlit.testing.v1 import AppTest
 
-from api import _explanation_lock, app
+import api
+from api import app
+from zoro.public_work import MarketWork
+from zoro.config import config
 from trader import run_loop
 from zoro.alerts import send_telegram
 from zoro.data import compute_indicators
@@ -36,6 +39,9 @@ class ApplicationTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         get_engine.cache_clear()
+        gate = patch("api._explanation_work", MarketWork(config.COINS, ttl=60, failure_ttl=30, cooldown=5))
+        gate.start()
+        self.addCleanup(gate.stop)
 
         def dispose():
             get_engine().dispose()
@@ -96,10 +102,10 @@ class ApplicationTests(unittest.TestCase):
             self.assertIsNone(market["last_candle_at"])
 
     def test_explanation_backpressure_skips_market_work(self):
-        with (TestClient(app) as client, _explanation_lock,
+        with (TestClient(app) as client, api._explanation_work._lock,
               patch("api.fetch_crypto_data") as download):
             result = client.get("/explain?symbol=BTC-USD")
-            self.assertEqual(result.status_code, 503)
+            self.assertEqual(result.status_code, 429)
             self.assertEqual(result.headers["Retry-After"], "5")
             download.assert_not_called()
 
@@ -132,6 +138,9 @@ class ApplicationTests(unittest.TestCase):
             response = client.get("/explain", params={"symbol": "ETH-USD"})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["feature_contributions"], [])
+            self.assertEqual(client.get("/explain", params={"symbol": "ETH-USD"}).json(), response.json())
+            self.assertEqual(client.get("/explain", params={"symbol": "BTC-USD"}).status_code, 429)
+            fetch.assert_called_once_with("ETH-USD")
             self.assertEqual(client.get("/trades", params={"limit": 900}).status_code, 422)
             with patch("api.fetch_trades", side_effect=SQLAlchemyError("private detail")):
                 response = client.get("/trades")

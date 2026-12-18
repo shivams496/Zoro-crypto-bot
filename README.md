@@ -60,9 +60,33 @@ For PostgreSQL, set `POSTGRES_PASSWORD` in the shell or local `.env` and run `do
 | `GET /trades?limit=50` | Recent paper fills, newest first |
 | `GET /status` | Per-asset scanner heartbeat, last processed candle, and persisted open-position count |
 | `GET /backtest` | Realized paper P&L from the database |
-| `GET /explain?symbol=BTC-USD` | Fresh signal and gate explanation |
+| `GET /explain?symbol=BTC-USD` | Signal and gate explanation, cached for up to 60 seconds |
 
 Run `python backtest_runner.py` for the historical RSI and buy-and-hold simulations. They make decisions using closed bars, execute at the next hourly open, charge 0.1% per side, and liquidate at the final close. The running paper scanner simulates entries and stops at observed closes. This is an observed-close paper ledger with a fee assumption. It has no intrabar stop simulation or execution recovery during downtime. The historical model evaluation uses a different execution protocol.
+
+## Security and deployment
+
+- The public Space is a paper-trading demo. Keep credentials in private Space
+  secrets and the FastAPI service on loopback. No public action sends alerts,
+  writes trades, or changes credentials.
+- Expensive explanation and historical simulation requests share bounded
+  per-process market caches across browser sessions. One cache miss runs at a
+  time with a five-second cooldown; explanation responses return HTTP 429 with
+  a retry interval when busy. This mitigates repeated expensive requests, but
+  does not replace hosting-layer request limits or protect against all denial of
+  service.
+- CI checks tracked credential-file names, common token patterns and known
+  vulnerabilities in resolved core Python dependencies. The pattern check
+  reports only paths, rule names and line numbers, and does not inspect the
+  entire history or binary model archives.
+- Revoke any exposed keys at their issuer; deleting a tracked file alone does
+  not revoke credentials. If you use a previously exposed PostgreSQL password
+  for an active database, rotate the database role password and update private
+  connection settings together. The default hosted SQLite configuration does
+  not use a PostgreSQL password.
+- Enable GitHub secret scanning and push protection, and use scoped access keys
+  (for Resend, a sending-only key). An unused Gmail app password can be revoked
+  once Resend delivery is verified and no other application needs it.
 
 ## Verified model experiments
 

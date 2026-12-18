@@ -26,6 +26,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+      - name: Reject tracked credential files and common token patterns
+        run: python scripts/check_secrets.py
       - run: python -m pip install -r requirements.txt httpx2==2.18.0
       - run: python -m compileall -q zoro scripts gym_env.py train_rl_agent.py retrain_lstm.py api.py trader.py dashboard.py
       - run: bash -n start.sh
@@ -33,20 +35,6 @@ jobs:
         run: |
           python -m pip freeze > "$RUNNER_TEMP/zoro-resolved.txt"
           pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/zoro-resolved.txt"
-      - name: Reject tracked credential files
-        run: |
-          python - <<'PY'
-          from pathlib import PurePosixPath
-          from subprocess import check_output
-          files = check_output(["git", "ls-files", "-z"]).decode().split("\0")
-          forbidden = [path for path in files if
-              (PurePosixPath(path).name.startswith(".env.")
-               and PurePosixPath(path).name != ".env.example")
-              or PurePosixPath(path).name == ".env"
-              or PurePosixPath(path).suffix in (".pem", ".key", ".p12", ".pfx")]
-          if forbidden:
-              raise SystemExit("Tracked credential-file paths: " + ", ".join(forbidden))
-          PY
       - name: Test SQLite and PostgreSQL
         env:
           ZORO_TEST_POSTGRES_URL: postgresql://zoro:zoro-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/zoro_test
