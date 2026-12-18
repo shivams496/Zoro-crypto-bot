@@ -13,7 +13,8 @@ RUN if [ "$INSTALL_MODELS" = "1" ]; then \
 
 RUN useradd --create-home --uid 1000 zoro && chown zoro:zoro /app
 COPY --chown=zoro:zoro . .
-RUN chmod +x start.sh && mkdir -p /app/data && chown zoro:zoro /app/data
+RUN sed -i 's/\r$//' start.sh && bash -n start.sh && \
+    chmod +x start.sh && mkdir -p /app/data && chown zoro:zoro /app/data
 ARG GIT_REVISION=""
 ENV ZORO_REVISION=$GIT_REVISION \
     DATABASE_URL=sqlite:////app/data/zoro_live.db \

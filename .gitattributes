@@ -1,0 +1,3 @@
+# Linux entrypoints must keep LF when checked out or archived on Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
