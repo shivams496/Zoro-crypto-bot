@@ -20,7 +20,7 @@ from zoro.config import config
 from zoro.data import HOUR, PPO_FEATURES, fetch_crypto_data
 from zoro.signals import run_signal_engine
 from zoro.public_work import MarketWork, WorkBusy
-from zoro.ui import hero, terminal_style
+from zoro.ui import hero, opening_component, terminal_style
 from zoro.overview import overview
 
 # NOTE: the live trading scanner runs as its own separate process (trader.py,
@@ -39,6 +39,8 @@ st.set_page_config(
 
 # Load local styles and artwork; native theme is defined in .streamlit/config.toml.
 st.markdown(terminal_style(), unsafe_allow_html=True)
+# Start while market data loads. Only execute the bundled asset, never API data.
+opening_component()(key="zoro_intro")
 
 @st.cache_data(ttl=60)
 def fetch_data(symbol: str):

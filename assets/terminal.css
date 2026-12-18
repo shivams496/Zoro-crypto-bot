@@ -281,3 +281,32 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 .stTabs [role="tablist"] { gap:clamp(13px,2vw,36px) !important; }
 .stTabs [role="tab"] { min-height:48px; }
 .stTabs [role="tab"] p { font-size:15px !important; }
+
+/* Full-screen intro owns the top layer only during playback. */
+.zoro-replay { display:none }
+html[data-zoro-opening] .hero-reveal { display:none; }
+html[data-zoro-opening] .zoro-replay, #zoro-cinema button {
+    position:absolute; top:16px; right:16px; z-index:3;
+    display:inline-flex; align-items:center; gap:7px;
+    color:#ecfff9; background:#071613cb; border:1px solid #b6ffda45;
+    border-radius:999px; padding:8px 13px; font:550 12px/1.4 var(--sans);
+    cursor:pointer; letter-spacing:.01em;
+}
+html[data-zoro-opening] .zoro-replay:hover,#zoro-cinema button:hover {
+    border-color:var(--green); color:var(--green); background:#08281e;
+}
+#zoro-cinema {
+    position:fixed; inset:0; margin:0; padding:0; border:none;
+    width:100vw; max-width:none; height:100dvh; max-height:none;
+    background:transparent; overflow:hidden; outline:none;
+}
+#zoro-cinema::backdrop { background:transparent }
+#zoro-cinema canvas { width:100%; height:100%; display:block; }
+#zoro-cinema button { top:auto; bottom:max(env(safe-area-inset-bottom),24px); right:24px; padding:10px 16px; }
+#zoro-cinema button:focus-visible { outline:2px solid #9fffd7!important; outline-offset:3px; }
+@media (max-width:760px) {
+    html[data-zoro-opening] .zoro-replay { top:9px; right:9px; font-size:11px; padding:7px 9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+    html[data-zoro-opening] .zoro-replay,#zoro-cinema { display:none; }
+}

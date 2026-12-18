@@ -30,6 +30,21 @@ def terminal_style():
     return f"<style>{style}</style>"
 
 
+@lru_cache(maxsize=1)
+def opening_script():
+    """Read only the locally packaged animation source."""
+    script = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    return script
+
+
+@lru_cache(maxsize=1)
+def opening_component():
+    import streamlit as st
+    return st.components.v2.component(
+        "zoro_opening", js="export default function opening(){\n" + opening_script() + "\n}"
+    )
+
+
 # Decorative CSS geometry only. The text and dashboard remain available throughout.
 REVEAL = """<div class="hero-reveal" aria-hidden="true">
 <div class="reveal-plane">
@@ -49,7 +64,7 @@ def hero(scanner_status, now, *, animate=False):
     }.get(scanner_status, ("Scanner unavailable", "warn"))
     reveal = REVEAL if animate else ""
     return f"""<section class="zoro-header" aria-label="ZORO paper trading terminal">
-{reveal}<div class="hero-copy">
+{reveal}<button type="button" class="zoro-replay"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1L15 8L3 15Z"/></svg>Replay intro</button><div class="hero-copy">
 <div class="wordmark"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" fill="currentColor">
 <path d="M9 6H55L44 16H3ZM43 18L16 44H4L31 18ZM13 47H50L45 55H3Z" transform="translate(0 -2)"/>
 <path d="M0 33L50 23L4 37Z" opacity=".88"/></svg><h1 class="zoro-logo">ZORO</h1></div>
