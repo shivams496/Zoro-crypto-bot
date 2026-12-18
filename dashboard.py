@@ -1,5 +1,5 @@
 """
-dashboard.py — ZORO KATANA Terminal Dashboard v2
+dashboard.py — ZORO KATANA Terminal
 Streamlit interface for signals, historical evaluation and paper-trade logs.
 Run: streamlit run dashboard.py
 """
@@ -19,6 +19,7 @@ from zoro.backtest import run_backtest
 from zoro.config import config
 from zoro.data import HOUR, PPO_FEATURES, fetch_crypto_data
 from zoro.signals import run_signal_engine
+from zoro.ui import hero, market_card, terminal_style
 
 # NOTE: the live trading scanner runs as its own separate process (trader.py,
 # launched by start.sh) — NOT from here. Do not re-add a live_runner boot call
@@ -34,219 +35,8 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ── KATANA Theme ──────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
-:root {
-    --red:    #C1554A;
-    --red2:   #5A2620;
-    --green:  #5FD98F;
-    --brand:  #4C8A63;
-    --brand2: #1F3D2C;
-    --gold:   #ffd700;
-    --bg:     #080A08;
-    --bg2:    #0D120E;
-    --bg3:    #14201A;
-    --border: #1A241D;
-    --muted:  #444;
-    --dim:    #2a2a2a;
-}
-html, body, [class*="css"] {
-    background-color: var(--bg) !important;
-    color: #ccc !important;
-    font-family: 'Rajdhani', sans-serif !important;
-}
-/* Scanline overlay */
-body::before {
-    content: '';
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
-    pointer-events: none; z-index: 9999;
-}
-/* ── HEADER ── */
-.zoro-header {
-    background: linear-gradient(90deg, #0A1712 0%, #0A0D0A 40%, #080A08 100%);
-    border-bottom: 1px solid var(--brand2);
-    padding: 0.9rem 2rem;
-    margin: -1rem -1rem 0 -1rem;
-    display: flex; align-items: center; gap: 1.5rem;
-    position: relative; overflow: hidden;
-}
-.zoro-header::after {
-    content: '';
-    position: absolute; left: 0; bottom: 0; right: 0; height: 1px;
-    background: linear-gradient(90deg, var(--brand) 0%, transparent 60%);
-}
-.zoro-logo {
-    font-family: 'Orbitron', monospace;
-    font-size: 2.2rem; font-weight: 900;
-    color: var(--brand);
-    letter-spacing: 6px;
-    text-shadow: 0 0 30px rgba(76,138,99,0.6), 0 0 60px rgba(76,138,99,0.2);
-    animation: flicker 6s infinite;
-}
-@keyframes flicker {
-    0%,95%,100%{opacity:1} 96%{opacity:0.8} 97%{opacity:1} 98%{opacity:0.9}
-}
-.zoro-sub {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.72rem; color: var(--muted); letter-spacing: 3px;
-}
-.live-dot {
-    width: 7px; height: 7px; background: var(--green);
-    border-radius: 50%; animation: pulse 1.5s infinite;
-    box-shadow: 0 0 6px var(--green);
-}
-@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
-.header-right { margin-left: auto; text-align: right; }
-.source-tag {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68rem; color: var(--gold);
-    letter-spacing: 2px; display: block;
-}
-.time-tag {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.65rem; color: var(--muted);
-    letter-spacing: 1px;
-}
-/* ── METRIC CARDS ── */
-.mc {
-    background: var(--bg3); border: 1px solid var(--border);
-    border-top: 2px solid var(--brand2); border-radius: 3px;
-    padding: 0.9rem 1.1rem; margin: 0.3rem 0;
-    position: relative; overflow: hidden;
-}
-.mc::after {
-    content: ''; position: absolute; top: 0; right: 0;
-    width: 30%; height: 2px;
-    background: linear-gradient(90deg, transparent, var(--brand2));
-}
-.mc-label {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.65rem; color: var(--muted);
-    letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 0.4rem;
-}
-.mc-value {
-    font-family: 'Orbitron', monospace;
-    font-size: 1.5rem; font-weight: 700; color: #eee;
-}
-.mc-value.g { color: var(--green); text-shadow: 0 0 12px rgba(95,217,143,0.3); }
-.mc-value.r { color: var(--red);   text-shadow: 0 0 12px rgba(193,85,74,0.3); }
-.mc-value.y { color: var(--gold);  text-shadow: 0 0 12px rgba(255,215,0,0.2); }
-.mc-sub {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68rem; color: var(--muted); margin-top: 0.2rem;
-}
-/* ── COIN CARD ── */
-.coin-card {
-    background: var(--bg3); border: 1px solid var(--border);
-    border-radius: 3px; padding: 0.8rem;
-    transition: border-color 0.2s;
-}
-.coin-card:hover { border-color: var(--brand2); }
-.coin-name { font-family: 'Orbitron', monospace; font-size: 0.8rem; color: var(--muted); letter-spacing: 2px; }
-.coin-price { font-family: 'Share Tech Mono', monospace; font-size: 1.3rem; color: #fff; margin: 0.3rem 0 0.1rem; }
-.coin-pct.g { color: var(--green); font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; }
-.coin-pct.r { color: var(--red);   font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; }
-.coin-rsi { font-family: 'Share Tech Mono', monospace; font-size: 0.68rem; color: var(--dim); margin-top: 4px; }
-/* ── SIGNAL BADGES ── */
-.sig-long  { background:#001a0d; color:var(--green); border:1px solid #5FD98F55;
-             padding:2px 10px; border-radius:2px; font-family:'Share Tech Mono',monospace; font-size:0.75rem; letter-spacing:2px; }
-.sig-short { background:#1a0005; color:var(--red);   border:1px solid #C1554A55;
-             padding:2px 10px; border-radius:2px; font-family:'Share Tech Mono',monospace; font-size:0.75rem; letter-spacing:2px; }
-.sig-flat  { background:var(--bg3); color:var(--muted); border:1px solid var(--dim);
-             padding:2px 10px; border-radius:2px; font-family:'Share Tech Mono',monospace; font-size:0.75rem; letter-spacing:2px; }
-/* ── SECTION TITLE ── */
-.st2 {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68rem; letter-spacing: 3px;
-    color: var(--brand2); text-transform: uppercase;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 0.35rem; margin: 1.4rem 0 0.9rem 0;
-    display: flex; align-items: center; gap: 8px;
-}
-.st2::before { content: '//'; color: var(--brand); }
-/* ── TABS ── */
-.stTabs [data-baseweb="tab-list"] {
-    background: var(--bg2) !important;
-    border-bottom: 1px solid var(--border) !important;
-    padding: 0 0.5rem;
-}
-.stTabs [data-baseweb="tab"] {
-    font-family: 'Share Tech Mono', monospace !important;
-    font-size: 0.72rem !important; letter-spacing: 2px !important;
-    color: var(--muted) !important; background: transparent !important;
-    border: none !important; padding: 0.7rem 1rem !important;
-}
-.stTabs [aria-selected="true"] {
-    color: var(--brand) !important;
-    border-bottom: 2px solid var(--brand) !important;
-}
-/* ── PROGRESS BAR (confidence) ── */
-.conf-bar-wrap { background: var(--bg2); border-radius: 2px; height: 6px; margin-top: 4px; }
-.conf-bar { height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--red2), var(--red)); }
-.conf-bar.high { background: linear-gradient(90deg, #1F3D2C, var(--green)); }
-/* ── SHAP BAR ── */
-.shap-row { display:flex; align-items:center; gap:8px; margin:6px 0; }
-.shap-label { font-family:'Share Tech Mono',monospace; font-size:0.72rem; color:#888; width:130px; flex-shrink:0; }
-.shap-bar-pos { height:16px; background:linear-gradient(90deg,var(--red2),var(--red)); border-radius:2px; }
-.shap-bar-neg { height:16px; background:linear-gradient(90deg,#1F3D2C,var(--green)); border-radius:2px; }
-.shap-pct { font-family:'Share Tech Mono',monospace; font-size:0.72rem; color:var(--muted); width:40px; text-align:right; }
-/* ── TABLE ── */
-.stDataFrame { background: var(--bg3) !important; }
-thead tr th { background: #0D1A12 !important; color: var(--brand) !important; font-family:'Share Tech Mono',monospace !important; font-size:0.72rem !important; }
-tbody tr td { font-family:'Share Tech Mono',monospace !important; font-size:0.75rem !important; }
-tbody tr:nth-child(even) td { background: var(--bg2) !important; }
-/* ── INFO BOX ── */
-.info-box {
-    background: #0a0f0a; border: 1px solid #1a2d1a;
-    border-left: 3px solid var(--green);
-    padding: 0.7rem 1rem; border-radius: 3px; margin: 0.5rem 0;
-    font-family: 'Share Tech Mono', monospace; font-size: 0.72rem; color: #555;
-    line-height: 1.6;
-}
-.warn-box {
-    background: #0f0a00; border: 1px solid #2d1a00;
-    border-left: 3px solid var(--gold);
-    padding: 0.7rem 1rem; border-radius: 3px; margin: 0.5rem 0;
-    font-family: 'Share Tech Mono', monospace; font-size: 0.72rem; color: #555;
-    line-height: 1.6;
-}
-.stale-box {
-    background: #150a00; border: 1px solid #3d2200;
-    border-left: 3px solid #ff9500;
-    padding: 0.6rem 1rem; border-radius: 3px; margin: 0.5rem 0;
-    font-family: 'Share Tech Mono', monospace; font-size: 0.7rem; color: #ff9500;
-    line-height: 1.5;
-}
-.live-pill {
-    display:inline-flex; align-items:center; gap:6px;
-    background:#0a1a0d; border:1px solid #1a3d1a; color:var(--green);
-    padding:3px 10px; border-radius:2px; font-family:'Share Tech Mono',monospace;
-    font-size:0.68rem; letter-spacing:2px;
-}
-.stale-pill {
-    display:inline-flex; align-items:center; gap:6px;
-    background:#1a1000; border:1px solid #3d2200; color:#ff9500;
-    padding:3px 10px; border-radius:2px; font-family:'Share Tech Mono',monospace;
-    font-size:0.68rem; letter-spacing:2px;
-}
-/* ── TRADE ROW ── */
-.trade-row {
-    background: var(--bg3); border: 1px solid var(--border);
-    border-left: 3px solid var(--brand2);
-    padding: 0.6rem 1rem; margin: 0.3rem 0; border-radius: 2px;
-    font-family: 'Share Tech Mono', monospace;
-}
-/* ── MISC ── */
-#MainMenu, footer, header { visibility: hidden; }
-.block-container { padding-top: 0 !important; max-width: 100% !important; }
-::-webkit-scrollbar { width: 3px; }
-::-webkit-scrollbar-thumb { background: var(--brand2); }
-</style>
-""", unsafe_allow_html=True)
-
+# Load local styles and artwork; native theme is defined in .streamlit/config.toml.
+st.markdown(terminal_style(), unsafe_allow_html=True)
 
 @st.cache_data(ttl=60)
 def fetch_data(symbol: str):
@@ -268,9 +58,9 @@ LSTM_RESULTS = read_report("lstm-report.json")
 RL_RESULTS = read_report("ppo-report.json")
 COINS = {symbol: symbol.removesuffix("-USD") for symbol in config.COINS}
 API_BASE = os.getenv("ZORO_API_BASE", "http://localhost:8000")
-PLOT_BG  = "#080A08"
-PLOT_BG2 = "#0D120E"
-PLOT_FONT = dict(family="Share Tech Mono", color="#444", size=10)
+PLOT_BG  = "#101B17"
+PLOT_BG2 = "#101B17"
+PLOT_FONT = dict(family="Arial, sans-serif", color="#C6D9CC", size=12)
 
 # ── API helpers (live data from trader.py via FastAPI) ────────────────────
 import requests as _req
@@ -324,42 +114,19 @@ def api_backtest():
 
 def plotly_base(h=380):
     return dict(paper_bgcolor=PLOT_BG, plot_bgcolor=PLOT_BG2,
-                font=PLOT_FONT, height=h, showlegend=False,
-                margin=dict(l=0,r=0,t=10,b=0),
-                xaxis=dict(gridcolor="#111",showgrid=True,zeroline=False),
-                yaxis=dict(gridcolor="#111",showgrid=True,zeroline=False))
+                font=PLOT_FONT, height=h, showlegend=True,
+                legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom"),
+                hovermode="x unified",
+                margin=dict(l=12,r=18,t=55,b=35),
+                xaxis=dict(gridcolor="#27392F",showgrid=True,zeroline=False),
+                yaxis=dict(gridcolor="#27392F",showgrid=True,zeroline=False))
 
-# ══════════════════════════════════════════════════════════════════════════════
-# HEADER
-# ══════════════════════════════════════════════════════════════════════════════
-now = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
-st.markdown(f"""
-<div class="zoro-header">
-    <div>
-        <div class="zoro-logo">⚔ ZORO</div>
-        <div class="zoro-sub">CRYPTO PAPER TRADER</div>
-    </div>
-    <div class="header-right">
-        <span class="source-tag">YAHOO FINANCE · HOURLY CANDLES</span>
-        <span class="time-tag">{now}</span>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-
-# ── Auto-refresh sidebar ──────────────────────────────────────────────────────
+# Auto-refresh controls remain native Streamlit widgets.
 with st.sidebar:
-    st.markdown("""
-    <div style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;
-                color:#4C8A63;letter-spacing:2px;margin-bottom:0.5rem">
-    ⚔ ZORO CONTROLS
-    </div>""", unsafe_allow_html=True)
+    st.subheader("Terminal settings")
     auto_refresh = st.toggle("Auto-refresh (60s)", value=True)
-    if auto_refresh:
-        st.markdown("""<div style="font-family:'Share Tech Mono',monospace;
-                    font-size:0.68rem;color:#444">
-                    <span style="color:#5FD98F">●</span> Refreshing every 60s
-                    </div>""", unsafe_allow_html=True)
+    st.caption("Market cards and scanner status update every minute when enabled.")
+    st.caption("Simulated fills only. No real exchange orders are submitted.")
 
 # ── RSI Alert banner — shows whichever coin is in signal zone ─────────────────
 all_data = {symbol: fetch_data(symbol) for symbol in COINS}
@@ -367,6 +134,9 @@ available_data = {symbol: frame for symbol, frame in all_data.items() if frame i
 default_market = config.PRIMARY_COIN if config.PRIMARY_COIN in available_data else next(iter(available_data), next(iter(COINS)))
 bot_status = api_status()
 recent_trades, trades_live = api_trades(limit=20)
+now = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+scanner_status = bot_status.get("scanner_status") if bot_status else None
+st.markdown(hero(scanner_status, now), unsafe_allow_html=True)
 
 
 _alert_coins = []
@@ -375,9 +145,9 @@ for _sym, _ticker in COINS.items():
     if _sym in available_data:
         _rsi = float(_df["RSI"].iloc[-1])
         if _rsi > config.RSI_OVERBOUGHT:
-            _alert_coins.append((_ticker, _rsi, "SHORT", "#C1554A", "🔴"))
+            _alert_coins.append((_ticker, _rsi, "SHORT", "#FF9392", "🔴"))
         elif _rsi < config.RSI_OVERSOLD:
-            _alert_coins.append((_ticker, _rsi, "LONG", "#5FD98F", "🟢"))
+            _alert_coins.append((_ticker, _rsi, "LONG", "#64E6A2", "🟢"))
 
 if _alert_coins:
     _parts = " &nbsp;·&nbsp; ".join(
@@ -385,18 +155,15 @@ if _alert_coins:
         for t, r, d, c, flag in _alert_coins
     )
     st.markdown(f"""
-    <div style="background:#0D1A12;border:1px solid #5A2620;border-left:4px solid #C1554A;
-                padding:0.6rem 1rem;margin:0.5rem 0;border-radius:3px;
-                font-family:'Share Tech Mono',monospace;font-size:0.78rem;
-                animation:flicker 2s infinite">
-        ⚡ SIGNAL ZONE ALERT &nbsp;·&nbsp; {_parts}
+    <div class="rsi-alert">
+        <strong>RSI watch zones</strong> &nbsp;·&nbsp; {_parts}
     </div>""", unsafe_allow_html=True)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # TABS
 # ══════════════════════════════════════════════════════════════════════════════
 t1,t2,t3,t4,t5,t6 = st.tabs([
-    "⚡ OVERVIEW", "🎯 SIGNALS", "📈 PRICE CHART", "📊 BACKTEST", "🤖 RL AGENT", "🔬 EXPLANATIONS + LOG"
+    "Overview", "Signals", "Price chart", "Backtest", "Model research", "Explanations & log"
 ])
 
 
@@ -408,36 +175,11 @@ with t1:
     c1.metric("Markets with quotes", f"{len(available_data)} of {len(COINS)}")
     c2.metric("Scanner status", bot_status.get("scanner_status", "Unavailable") if bot_status else "Unavailable")
     c3.metric("Open paper positions", bot_status.get("open_positions", "—") if bot_status else "—")
-    # Live coin prices
-    st.markdown('<div class="st2">LIVE COIN STATUS</div>', unsafe_allow_html=True)
-    coin_cols = st.columns(5)
-    for i,(sym,ticker) in enumerate(COINS.items()):
-        df = available_data.get(sym)
-        with coin_cols[i]:
-            if df is not None:
-                price = df["Close"].iloc[-1]
-                prev  = df["Close"].iloc[-2]
-                pct   = (price-prev)/prev*100
-                rsi   = df["RSI"].iloc[-1]
-                cls   = "g" if pct>=0 else "r"
-                sign  = "+" if pct>=0 else ""
-                rsi_color = "#C1554A" if rsi>70 else "#5FD98F" if rsi<30 else "#888"
-                bt = "#5FD98F" if pct>=0 else "#C1554A"
-                closed_at = (df.index[-1] + HOUR).strftime("%H:%M UTC")
-                price_text = f"${price:,.4f}" if price < 1 else f"${price:,.2f}"
-                st.markdown(f"""
-                <div class="coin-card" style="border-top: 2px solid {bt}">
-                    <div class="coin-name">{ticker}</div>
-                    <div class="coin-price">{price_text}</div>
-                    <div class="coin-pct {cls}">{sign}{pct:.2f}% in 1h</div>
-                    <div class="coin-rsi" style="color:{rsi_color}">RSI {rsi:.1f} &nbsp;·&nbsp; Closed {closed_at}</div>
-                </div>""", unsafe_allow_html=True)
-            else:
-                st.markdown(f"""
-                <div class="coin-card">
-                    <div class="coin-name">{ticker}</div>
-                    <div style="font-family:'Share Tech Mono',monospace;color:#aaa;font-size:0.8rem;padding:0.5rem 0">CANDLES UNAVAILABLE</div>
-                </div>""", unsafe_allow_html=True)
+    st.subheader("Market watch")
+    cards = "".join(market_card(ticker, available_data.get(sym), HOUR) for sym, ticker in COINS.items())
+    st.markdown(f'<div class="market-grid">{cards}</div>'
+                '<div class="market-note">Prices are the latest available closed hourly candles. '
+                'Mini charts show up to 24 closes, scaled separately per asset.</div>', unsafe_allow_html=True)
 
     st.subheader("Recent prices")
     if available_data:
@@ -449,7 +191,7 @@ with t1:
         if overview_frame is not None:
             closes = overview_frame["Close"].tail(24).rename("Close (USD)")
             closes.index = closes.index + HOUR
-            st.line_chart(closes, x_label="Candle close (UTC)", y_label="Price (USD)", height=280)
+            st.line_chart(closes, x_label="Candle close (UTC)", y_label="Price (USD)", height=290, color="#64E6A2")
         else:
             st.info(f"{COINS[overview_market]} candles are currently unavailable. Choose another market above.")
     else:
@@ -475,7 +217,7 @@ with t1:
 with t2:
     # ── Section A: cheap local pre-screen (indicators only, no models) ────────
     st.markdown('<div class="st2">QUICK SCAN — LOCAL INDICATORS ONLY (RSI / MACD / BB)</div>', unsafe_allow_html=True)
-    st.caption("Uses the same technical gates as the full scanner with model and sentiment contributions disabled.")
+    st.caption("Technical gates only; model and sentiment contributions are disabled. Confidence is a rule-based score, not a probability of profit.")
     for sym, ticker in COINS.items():
         sig = run_signal_engine(sym, available_data.get(sym), use_models=False)
         if sig is None:
@@ -491,26 +233,26 @@ with t2:
         badge = f'<span class="sig-{"long" if direction=="LONG" else "short" if direction=="SHORT" else "flat"}">{direction}</span>'
         conf_class = "high" if actionable else ""
         fire = " 🔥" if actionable else ""
-        conf_color = "#5FD98F" if actionable else "#ffd700" if conf>=50 else "#333"
+        conf_color = "#64E6A2" if actionable else "#F6D58B" if conf>=50 else "#A0B5A9"
 
         with st.container():
             col_t, col_p, col_d, col_c, col_g = st.columns([0.8, 1.2, 1, 1.5, 5])
             with col_t:
-                st.markdown(f"<div style='font-family:Orbitron,monospace;font-size:0.9rem;color:#ccc;padding-top:10px'>{ticker}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='font-family:Arial,sans-serif;font-size:0.9rem;color:#ccc;padding-top:10px'>{ticker}</div>", unsafe_allow_html=True)
             with col_p:
-                st.markdown(f"<div style='font-family:Share Tech Mono,monospace;font-size:0.88rem;color:#888;padding-top:10px'>${price:,.2f}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='font-family:ui-monospace,Consolas,monospace;font-size:0.88rem;color:#B5C9BC;padding-top:10px'>${price:,.2f}</div>", unsafe_allow_html=True)
             with col_d:
                 st.markdown(f"<div style='padding-top:8px'>{badge}</div>", unsafe_allow_html=True)
             with col_c:
                 st.markdown(f"""
                 <div style='padding-top:8px'>
-                    <span style='font-family:Share Tech Mono,monospace;font-size:0.85rem;color:{conf_color}'>{conf}/100{fire}</span>
+                    <span style='font-family:ui-monospace,Consolas,monospace;font-size:0.85rem;color:{conf_color}'>{conf}/100{fire}</span>
                     <div class="conf-bar-wrap"><div class="conf-bar {conf_class}" style="width:{conf}%"></div></div>
                 </div>""", unsafe_allow_html=True)
             with col_g:
-                g_str = " &nbsp;·&nbsp; ".join(f'<span style="color:#444">{g}</span>' for g in gates) if gates else '<span style="color:#2a2a2a">no gates fired</span>'
-                st.markdown(f"<div style='font-family:Share Tech Mono,monospace;font-size:0.7rem;padding-top:11px;line-height:1.5'>{g_str}</div>", unsafe_allow_html=True)
-            st.markdown("<hr style='border:none;border-top:1px solid #111;margin:0.4rem 0'>", unsafe_allow_html=True)
+                g_str = " &nbsp;·&nbsp; ".join(f'<span style="color:#A0B5A9">{escape(str(g))}</span>' for g in gates) if gates else '<span style="color:#A0B5A9">no gates fired</span>'
+                st.markdown(f"<div style='font-family:ui-monospace,Consolas,monospace;font-size:0.7rem;padding-top:11px;line-height:1.5'>{g_str}</div>", unsafe_allow_html=True)
+            st.markdown("<hr style='border:none;border-top:1px solid #2B4035;margin:0.4rem 0'>", unsafe_allow_html=True)
 
     # ── Section B: the REAL 7-gate engine, on demand per coin ──────────────────
     st.markdown('<div class="st2">FULL 7-GATE SIGNAL (LIVE — RSI · SMA · MACD · BB · LSTM · FINBERT · RL)</div>', unsafe_allow_html=True)
@@ -518,7 +260,7 @@ with t2:
     sig_col1, sig_col2 = st.columns([1, 3])
     with sig_col1:
         full_scan_coin = st.selectbox("Coin", list(COINS.keys()), format_func=lambda x: COINS[x], key="full_scan_coin")
-        run_full = st.button("⚔ RUN FULL SIGNAL ENGINE")
+        run_full = st.button("Run full signal engine")
 
     if run_full:
         with st.spinner(f"Computing signal for {COINS[full_scan_coin]}"):
@@ -530,7 +272,7 @@ with t2:
             conf_f = full_sig.get("confidence", 0)
             price_f = float(full_sig.get("price", 0))
             gates_f = full_sig.get("gates", [])
-            dir_color_f = "#5FD98F" if direction_f == "LONG" else "#C1554A" if direction_f == "SHORT" else "#888"
+            dir_color_f = "#64E6A2" if direction_f == "LONG" else "#FF9392" if direction_f == "SHORT" else "#B5C9BC"
             st.markdown(f"""
             <div class="mc" style="border-top-color:{dir_color_f}">
                 <div class="mc-label">{COINS[full_scan_coin]} — FULL ENGINE RESULT</div>
@@ -547,7 +289,7 @@ with t2:
             </div>""", unsafe_allow_html=True)
 
     # Gate weight table
-    st.markdown('<div class="st2">GATE WEIGHTS (from zoro/signals.py)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">Decision gate weights</div>', unsafe_allow_html=True)
     gate_df = pd.DataFrame([
         ["1","RSI (25/75)","Oversold / Overbought","+20 pts"],
         ["2","SMA trend","Trend alignment","+10 / −5 pts"],
@@ -601,35 +343,36 @@ with t3:
 
         fig.add_trace(go.Candlestick(
             x=df.index, open=df["Open"], high=df["High"], low=df["Low"], close=df["Close"],
-            increasing_line_color="#5FD98F", decreasing_line_color="#C1554A",
-            increasing_fillcolor="#003d1f", decreasing_fillcolor="#3d0000",
+            increasing_line_color="#64E6A2", decreasing_line_color="#FF9392",
+            increasing_fillcolor="#287550", decreasing_fillcolor="#87444B",
             name="Price"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df.index, y=df["SMA_20"], line=dict(color="#ffd700",width=1), name="SMA20"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df.index, y=df["SMA_50"], line=dict(color="#555",width=1,dash="dot"), name="SMA50"), row=1, col=1)
+        fig.add_trace(go.Scatter(x=df.index, y=df["SMA_20"], line=dict(color="#F6D58B",width=1), name="SMA20"), row=1, col=1)
+        fig.add_trace(go.Scatter(x=df.index, y=df["SMA_50"], line=dict(color="#A0B5A9",width=1,dash="dot"), name="SMA50"), row=1, col=1)
         fig.add_trace(go.Scatter(x=df.index, y=df["BB_Upper"], line=dict(color="rgba(76,138,99,0.13)",width=1), name="BB Upper",
                                  fill=None), row=1, col=1)
         fig.add_trace(go.Scatter(x=df.index, y=df["BB_Lower"], line=dict(color="rgba(76,138,99,0.13)",width=1), name="BB Lower",
                                  fill='tonexty', fillcolor='rgba(76,138,99,0.04)'), row=1, col=1)
 
-        fig.add_trace(go.Scatter(x=df.index, y=df["RSI"], line=dict(color="#C1554A",width=1.5), name="RSI"), row=2, col=1)
-        fig.add_hline(y=75, line_color="#C1554A", line_dash="dot", opacity=0.3, row=2, col=1)
-        fig.add_hline(y=25, line_color="#5FD98F", line_dash="dot", opacity=0.3, row=2, col=1)
-        fig.add_hline(y=50, line_color="#333",    line_dash="dot", opacity=0.3, row=2, col=1)
+        fig.add_trace(go.Scatter(x=df.index, y=df["RSI"], line=dict(color="#FF9392",width=1.5), name="RSI"), row=2, col=1)
+        fig.add_hline(y=75, line_color="#FF9392", line_dash="dot", opacity=0.3, row=2, col=1)
+        fig.add_hline(y=25, line_color="#64E6A2", line_dash="dot", opacity=0.3, row=2, col=1)
+        fig.add_hline(y=50, line_color="#A0B5A9",    line_dash="dot", opacity=0.3, row=2, col=1)
 
-        colors_m = ["#5FD98F" if v>=0 else "#C1554A" for v in df["MACD_Hist"]]
-        fig.add_trace(go.Bar(x=df.index, y=df["MACD_Hist"], marker_color=colors_m, name="MACD"), row=3, col=1)
-        fig.add_trace(go.Scatter(x=df.index, y=df["MACD"], line=dict(color="#ffd700",width=1), name="MACD"), row=3, col=1)
+        colors_m = ["#64E6A2" if v>=0 else "#FF9392" for v in df["MACD_Hist"]]
+        fig.add_trace(go.Bar(x=df.index, y=df["MACD_Hist"], marker_color=colors_m, name="MACD histogram"), row=3, col=1)
+        fig.add_trace(go.Scatter(x=df.index, y=df["MACD"], line=dict(color="#F6D58B",width=1), name="MACD"), row=3, col=1)
 
-        layout = plotly_base(480)
-        layout.update(xaxis_rangeslider_visible=False)
+        layout = plotly_base(520)
+        layout.update(xaxis_rangeslider_visible=False, legend=dict(orientation="h", x=0, y=1.03, yanchor="bottom"))
         fig.update_layout(**layout)
-        fig.update_yaxes(gridcolor="#111", showgrid=True, row=1, col=1)
-        fig.update_yaxes(gridcolor="#111", showgrid=True, range=[0,100], row=2, col=1)
-        fig.update_yaxes(gridcolor="#111", showgrid=True, row=3, col=1)
+        fig.update_yaxes(title_text="USD", gridcolor="#27392F", showgrid=True, row=1, col=1)
+        fig.update_yaxes(title_text="RSI", gridcolor="#27392F", showgrid=True, range=[0,100], row=2, col=1)
+        fig.update_yaxes(title_text="MACD", gridcolor="#27392F", showgrid=True, row=3, col=1)
+        fig.update_xaxes(title_text="Candle open (UTC)", row=3, col=1)
         for i in range(1,4):
-            fig.update_xaxes(gridcolor="#111", showgrid=True, row=i, col=1)
+            fig.update_xaxes(gridcolor="#27392F", showgrid=True, row=i, col=1)
 
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
     else:
         st.warning(f"{COINS[selected]} price history is currently unavailable. Choose another market above.")
 
@@ -641,7 +384,7 @@ with t4:
     st.markdown('<div class="st2">REALIZED PAPER-TRADING P&L</div>', unsafe_allow_html=True)
     live_bt = api_backtest()
     if live_bt and live_bt.get("coins"):
-        st.markdown(f'<span class="live-pill"><span class="live-dot" style="width:6px;height:6px"></span>LIVE — generated {live_bt.get("generated_at","")[:19]}</span>', unsafe_allow_html=True)
+        st.markdown(f'<span class="live-pill">DATABASE · generated {escape(str(live_bt.get("generated_at", ""))[:19])} UTC</span>', unsafe_allow_html=True)
         live_bt_df = pd.DataFrame(live_bt["coins"])
         st.dataframe(live_bt_df, width='stretch', hide_index=True)
     else:
@@ -671,6 +414,7 @@ with t4:
 # ══════════════════════════════════════════════════════════════════════════════
 with t5:
     st.subheader("PPO holdout evaluation")
+    st.caption("Experimental offline results. These models are disabled by default and do not establish live profitability.")
     st.caption("The long-only agent uses next-open fills and an hourly log-equity reward.")
     st.write("Observation order", ", ".join(PPO_FEATURES))
     st.caption("Sentiment and LSTM slots stay neutral in training and inference.")
@@ -732,7 +476,7 @@ with t6:
             sentiment_s  = float(shap_data.get("sentiment", 0))
             lstm_s       = float(shap_data.get("lstm_prob", 0.5))
 
-            dir_color = "#5FD98F" if direction_s == "LONG" else "#C1554A"
+            dir_color = "#64E6A2" if direction_s == "LONG" else "#FF9392" if direction_s == "SHORT" else "#B5C9BC"
             st.markdown(f"""
             <div class="mc" style="border-top-color:{dir_color}">
                 <div class="mc-label">{shap_coin} — LIVE SIGNAL</div>
@@ -750,33 +494,33 @@ with t6:
             if explanation:
                 st.markdown(f"""
                 <div class="warn-box" style="margin-top:0.8rem">
-                    🤖 <strong style="color:#ffd700">WHY THIS SIGNAL:</strong><br>
+                    🤖 <strong style="color:#F6D58B">WHY THIS SIGNAL:</strong><br>
                     {escape(str(explanation))}
                 </div>""", unsafe_allow_html=True)
 
             # Feature contributions
             features = shap_data.get("feature_contributions", [])
             if features:
-                st.markdown('<div style="margin-top:1rem;font-family:Share Tech Mono,monospace;font-size:0.68rem;color:#555;letter-spacing:2px">GATE CONTRIBUTIONS</div>', unsafe_allow_html=True)
+                st.markdown('<div style="margin-top:1rem;font-family:ui-monospace,Consolas,monospace;font-size:0.68rem;color:#A0B5A9;letter-spacing:2px">GATE CONTRIBUTIONS</div>', unsafe_allow_html=True)
                 for fc in features:
-                    pct   = fc.get("pct", 0)
+                    pct   = max(0.0, min(100.0, float(fc.get("pct", 0))))
                     label = fc.get("label", "")
                     desc  = fc.get("description", "")
                     color = "shap-bar-pos" if fc.get("bullish", False) else "shap-bar-neg"
                     st.markdown(f"""
                     <div class="shap-row">
                         <div class="shap-label">{escape(str(label))}</div>
-                        <div class="{color}" style="width:{int(pct*2)}px"></div>
+                        <div class="shap-track"><div class="{color}" style="width:{pct:.1f}%"></div></div>
                         <div class="shap-pct">{pct:.1f}%</div>
-                        <div style="font-family:Share Tech Mono,monospace;font-size:0.68rem;color:#333;flex:1">{escape(str(desc))}</div>
+                        <div style="font-family:ui-monospace,Consolas,monospace;font-size:0.68rem;color:#A0B5A9;flex:1">{escape(str(desc))}</div>
                     </div>""", unsafe_allow_html=True)
 
             # Gates fired
             gates_list = shap_data.get("gates", [])
             if gates_list:
-                st.markdown('<div style="margin-top:0.8rem;font-family:Share Tech Mono,monospace;font-size:0.68rem;color:#555;letter-spacing:2px">GATES FIRED</div>', unsafe_allow_html=True)
+                st.markdown('<div style="margin-top:0.8rem;font-family:ui-monospace,Consolas,monospace;font-size:0.68rem;color:#A0B5A9;letter-spacing:2px">GATES FIRED</div>', unsafe_allow_html=True)
                 for g in gates_list:
-                    st.markdown(f'<div style="font-family:Share Tech Mono,monospace;font-size:0.72rem;color:#444;padding:2px 0">▸ {escape(str(g))}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="font-family:ui-monospace,Consolas,monospace;font-size:0.72rem;color:#A0B5A9;padding:2px 0">▸ {escape(str(g))}</div>', unsafe_allow_html=True)
             if shap_data.get("lstm_attributions"):
                 st.subheader("LSTM score attribution")
                 st.dataframe(shap_data["lstm_attributions"], hide_index=True)
@@ -835,16 +579,16 @@ with t6:
                 ts     = str(tr.get("timestamp",""))[:19]
                 sl     = float(tr.get("stop_loss") or 0)
                 pnl    = tr.get("pnl")
-                border = "#5FD98F" if action == "LONG" else "#C1554A"
+                border = "#64E6A2" if action == "LONG" else "#FF9392" if action == "SHORT" else "#B5C9BC"
                 pnl_str = f"PnL: {float(pnl):+.2f}" if pnl is not None else "Entry fill"
                 st.markdown(f"""
                 <div class="trade-row" style="border-left-color:{border}">
                     <div style="display:flex;justify-content:space-between;align-items:center">
                         <span style="color:{border};font-size:0.8rem;letter-spacing:2px">{escape(str(action))}</span>
-                        <span style="color:#555;font-size:0.68rem">{escape(str(ts))}</span>
+                        <span style="color:#A0B5A9;font-size:0.68rem">{escape(str(ts))}</span>
                     </div>
-                    <div style="font-size:0.85rem;color:#aaa;margin:2px 0">{escape(str(coin))} &nbsp;@&nbsp; ${price:,.2f}</div>
-                    <div style="font-size:0.68rem;color:#444">
+                    <div style="font-size:0.85rem;color:#BCCFC1;margin:2px 0">{escape(str(coin))} &nbsp;@&nbsp; ${price:,.2f}</div>
+                    <div style="font-size:0.68rem;color:#A0B5A9">
                         CONF {escape(str(conf))}/100 &nbsp;·&nbsp; RSI {rsi} &nbsp;·&nbsp; RL {escape(str(rl))} &nbsp;·&nbsp; SL ${sl:,.2f} &nbsp;·&nbsp; {pnl_str}
                     </div>
                 </div>""", unsafe_allow_html=True)
