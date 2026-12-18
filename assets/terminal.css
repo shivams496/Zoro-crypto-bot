@@ -13,6 +13,7 @@
     --red: #ff9392;
     --gold: #f6d58b;
     --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    --sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 [data-testid="stAppViewContainer"] {
     background: radial-gradient(ellipse at 100% 0%, #183329 0%, transparent 37%), var(--bg);
@@ -22,7 +23,11 @@
 [data-testid="stSidebar"] [data-testid="stSidebarContent"] { padding-top: 1.5rem; }
 .block-container { max-width: 1540px; padding: 3.6rem 2.25rem 3rem; }
 [data-testid="stVerticalBlock"] { gap: .85rem; }
-h1, h2, h3 { letter-spacing: -.025em; }
+[data-testid="stAppViewContainer"] { font-family: var(--sans); }
+h1, h2, h3 { letter-spacing: -.035em; }
+[data-testid="stHeading"] h2, [data-testid="stHeading"] h3 {
+    font-weight: 640; line-height: 1.2;
+}
 [data-testid="stCaptionContainer"] p { color: var(--muted); }
 a { color: var(--green); }
 button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
@@ -32,8 +37,8 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 .zoro-header {
     position: relative; isolation: isolate; overflow: hidden;
     display: flex; flex-direction: column; justify-content: space-between;
-    min-height: 240px; padding: 25px 32px 23px;
-    border: 1px solid #3a5947; border-radius: 20px;
+    min-height: 268px; padding: 29px 34px 25px;
+    border: 1px solid #3a5947; border-radius: 18px;
     background: #0c1812; box-shadow: 0 16px 48px #0005;
 }
 .zoro-header::before {
@@ -48,6 +53,7 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
     pointer-events: none;
 }
 @keyframes hero-drift { from { transform: scale(1); } to { transform: scale(1.045); } }
+.hero-copy, .hero-meta { position: relative; z-index: 2; }
 .hero-kicker { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-bottom: 15px; }
 .paper-label, .scanner-pill {
     display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px;
@@ -61,11 +67,108 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 .status-dot { width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
 .scanner-pill.good .status-dot { animation: status-breathe 2.8s ease-in-out infinite; }
 @keyframes status-breathe { 50% { box-shadow: 0 0 0 5px #64e6a229; } }
-.zoro-logo { font-size: clamp(3rem, 6vw, 5.2rem); font-weight: 850; line-height: .94; letter-spacing: -.07em; color: #f2fff7; }
-.zoro-sub { color: #b7e7c9; font-size: clamp(.95rem, 2vw, 1.25rem); font-weight: 520; margin-top: 9px; }
-.hero-meta { display: flex; flex-wrap: wrap; gap: 7px 18px; font: .77rem var(--mono); color: #bbcfbf; margin-top: 23px; }
+/* Quiet typographic hierarchy; let the artwork supply the visual drama. */
+.zoro-header .zoro-logo {
+    font-family: var(--sans); font-size: clamp(3.35rem, 7vw, 6rem);
+    font-weight: 760; line-height: .98; letter-spacing: -.065em;
+    color: #f3fff7; margin: 0; padding: 0; text-shadow: 0 4px 24px #06110c80;
+}
+.zoro-sub { color: #d3e7d9; font-size: clamp(1rem, 2vw, 1.35rem); font-weight: 450; letter-spacing: -.025em; margin-top: 12px; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 7px 18px; font: .77rem/1.5 var(--sans); color: #b7ccbf; margin-top: 23px; font-variant-numeric: tabular-nums; }
 .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
 .hero-meta span + span::before { content: "•"; color: #7ca18b; margin-right: 7px; }
+
+/* Original energy-cut reveal. Real CSS perspective and extruded stone edges,
+   no canvas runtime, video, external resources, or interaction blockers. */
+.hero-reveal {
+    position: absolute; z-index: 1; inset: 0 0 0 38%;
+    overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
+    mask-image: linear-gradient(90deg, transparent, #000 18%);
+    perspective: 850px; perspective-origin: 57% 50%;
+    animation: scene-finish 2.85s linear both;
+}
+.reveal-plane {
+    position: absolute; inset: -13% -10%;
+    transform: rotateZ(-8deg); transform-style: preserve-3d;
+}
+.stone-slab {
+    position: absolute; left: 0; right: 0; height: 50%;
+    transform-style: preserve-3d; backface-visibility: hidden;
+}
+.stone-upper { top: 0; transform-origin: 50% 100%; animation: stone-away-upper 2.7s both cubic-bezier(.25,.75,.3,1); }
+.stone-lower { top: 50%; transform-origin: 50% 0%; animation: stone-away-lower 2.7s both cubic-bezier(.25,.75,.3,1); }
+.stone-face {
+    position: absolute; inset: 0;
+    background-color: #252b28;
+    background-image: linear-gradient(130deg, #10241932, #0005), var(--stone-image, none);
+    background-size: 100% 100%, 100% 200%;
+    box-shadow: inset 0 0 44px #030b0766;
+    backface-visibility: hidden;
+}
+.stone-upper .stone-face { background-position: center, center top; }
+.stone-lower .stone-face { background-position: center, center bottom; }
+.stone-edge {
+    position: absolute; left: 0; right: 0; height: 16px;
+    background: linear-gradient(#c2a06c85, #57483d 12%, #171d19 86%, #0b100d);
+    box-shadow: inset 0 0 10px #0009;
+    backface-visibility: hidden;
+}
+.stone-upper .stone-edge { top: 100%; transform-origin: top; transform: rotateX(-90deg); }
+.stone-lower .stone-edge { bottom: 100%; transform-origin: bottom; transform: rotateX(90deg); }
+.energy-trace {
+    position: absolute; top: 50%; left: 0; width: 0; height: 3px;
+    transform: translate3d(0,-50%,4px);
+    background: linear-gradient(90deg, #ed873100, #ff9b38 18%, #ffe2a4 83%, #fff8db);
+    box-shadow: 0 0 7px #ffc86e, 0 0 17px #ff9238, 0 0 40px #ff8633;
+    animation: energy-draw 2.25s linear both;
+}
+.energy-tip {
+    position: absolute; width: 44px; height: 44px; right: -22px; top: -21px;
+    background: radial-gradient(circle, #fffde9 0%, #ffdfa8 10%, #ffad4a88 20%, transparent 66%);
+}
+.energy-tip::after {
+    content: ""; position: absolute; inset: -32px -30px;
+    background:
+        radial-gradient(circle at 29% 22%, #ffefb9 0 1px, transparent 2px),
+        radial-gradient(circle at 48% 74%, #ffbf6d 0 1px, transparent 2px),
+        radial-gradient(circle at 18% 61%, #fff7cc 0 1px, transparent 2px),
+        radial-gradient(circle at 78% 31%, #ff9938 0 1px, transparent 2px),
+        radial-gradient(circle at 67% 82%, #ffd480 0 1px, transparent 2px);
+    animation: tip-sparks .38s ease-out 5 alternate both;
+}
+.energy-flash {
+    position: absolute; top: 50%; left: 0; right: 0; height: 30px;
+    transform: translate3d(0,-50%,5px);
+    background: radial-gradient(ellipse, #ffcc7d88, transparent 68%);
+    animation: cut-flash 2.5s ease-out both;
+}
+@keyframes energy-draw {
+    0%, 7% { width: 0; opacity: 0; }
+    10% { opacity: 1; }
+    46%, 50% { width: 100%; opacity: 1; }
+    75%, 100% { width: 100%; opacity: 0; }
+}
+@keyframes stone-away-upper {
+    0%, 42% { transform: translate3d(0,0,0) rotateX(0); opacity: 1; }
+    58% { transform: translate3d(0,-11px,18px) rotateX(15deg); opacity: 1; }
+    100% { transform: translate3d(9%,-125%,80px) rotateX(62deg) rotateZ(-4deg); opacity: 0; }
+}
+@keyframes stone-away-lower {
+    0%, 42% { transform: translate3d(0,0,0) rotateX(0); opacity: 1; }
+    58% { transform: translate3d(0,11px,18px) rotateX(-15deg); opacity: 1; }
+    100% { transform: translate3d(-7%,125%,80px) rotateX(-62deg) rotateZ(4deg); opacity: 0; }
+}
+@keyframes cut-flash {
+    0%, 39% { opacity: 0; }
+    49% { opacity: .8; }
+    78%, 100% { opacity: 0; }
+}
+@keyframes tip-sparks {
+    from { transform: scale(.65); opacity: 1; }
+    to { transform: scale(1.16); opacity: .25; }
+}
+@keyframes scene-finish { 0%, 92% { visibility: visible; } 100% { visibility: hidden; } }
 /* Native status metrics */
 [data-testid="stMetric"] {
     border: 1px solid var(--border);
@@ -100,9 +203,9 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 .coin-name { font-weight: 750; font-size: .93rem; color: #edf7f0; }
 .coin-pair { color: var(--muted); font-size: .72rem; }
 .coin-price { font-size: clamp(1.15rem, 1.65vw, 1.62rem); font-weight: 750; letter-spacing: -.045em; margin-top: 12px; white-space: nowrap; color: var(--text); font-variant-numeric: tabular-nums; }
-.coin-pct { font: .79rem var(--mono); margin-top: 3px; }
+.coin-pct { font: 500 .83rem var(--sans); font-variant-numeric: tabular-nums; margin-top: 3px; }
 .g { color: var(--green); } .r { color: var(--red); } .y { color: var(--gold); }
-.coin-rsi { font: .72rem var(--mono); color: var(--muted); line-height: 1.4; margin-top: 9px; }
+.coin-rsi { font: .75rem var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); line-height: 1.4; margin-top: 9px; }
 .coin-missing { color: var(--muted); font-size: .84rem; padding-top: 22px; }
 .microchart { display: flex; gap: 3px; height: 31px; align-items: flex-end; margin-top: 12px; }
 .microchart span { flex: 1; min-width: 1px; border-radius: 2px 2px 0 0; background: currentColor; opacity: .65; transform-origin: bottom; animation: micro-reveal .55s ease-out both; }
@@ -110,11 +213,11 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 @keyframes micro-reveal { from { transform: scaleY(.18); opacity: 0; } to { transform: scaleY(1); } }
 .market-note { font-size: .78rem; color: var(--muted); margin: 7px 0 0; }
 /* Section hierarchy and panels */
-.st2 { color: #cfebda; font-size: .83rem; font-weight: 700; letter-spacing: .065em; text-transform: uppercase; margin: 1.1rem 0 .45rem; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+.st2 { color: #e0eee5; font-size: 1.03rem; font-weight: 640; letter-spacing: -.02em; text-transform: none; margin: 1.1rem 0 .45rem; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
 .st2::before { content: ""; display: inline-block; width: 4px; height: 12px; background: var(--green); border-radius: 2px; margin-right: 9px; vertical-align: -1px; }
 .mc, .trade-row { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: .35rem 0; }
 .mc { border-top: 2px solid var(--brand2); }
-.mc-label { color: var(--muted); font-size: .73rem; font-weight: 650; letter-spacing: .055em; margin-bottom: 7px; }
+.mc-label { color: var(--muted); font-size: .79rem; font-weight: 600; letter-spacing: -.01em; margin-bottom: 7px; }
 .mc-value { font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .mc-sub { color: var(--muted); font: .78rem/1.5 var(--mono); margin-top: 6px; overflow-wrap: anywhere; }
 .trade-row { border-left: 3px solid var(--brand2); font-family: var(--mono); line-height: 1.55; }
@@ -147,9 +250,10 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 @media (max-width: 1150px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
     .block-container { padding: 3.7rem 1rem 2rem; }
-    .zoro-header { min-height: 215px; border-radius: 15px; padding: 18px 20px; }
+    .zoro-header { min-height: 225px; border-radius: 15px; padding: 18px 20px; }
     .zoro-header::after { background: linear-gradient(90deg, #07110ef7 0%, #07110ed2 45%, #07110e50 100%); }
     .zoro-header::before { background-position: 72% center; }
+    .hero-reveal { left: 22%; }
     .market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
     .coin-card { padding: 12px; min-height: 166px; }
     .coin-price { font-size: 1.2rem; }
@@ -159,6 +263,7 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 }
 @media (max-width: 340px) { .market-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) {
+    .hero-reveal, .hero-reveal * { display: none !important; animation: none !important; }
     .zoro-header::before, .scanner-pill.good .status-dot, .live-dot, .microchart span, .conf-bar { animation: none; }
     .coin-card { transition: none; }
     .coin-card:hover { transform: none; }

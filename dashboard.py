@@ -1,5 +1,5 @@
 """
-dashboard.py — ZORO KATANA Terminal
+dashboard.py: ZORO crypto market intelligence
 Streamlit interface for signals, historical evaluation and paper-trade logs.
 Run: streamlit run dashboard.py
 """
@@ -29,8 +29,8 @@ from zoro.ui import hero, market_card, terminal_style
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="ZORO — KATANA Terminal",
-    page_icon="⚔️",
+    page_title="ZORO | Crypto Market Intelligence",
+    page_icon="◈",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -60,7 +60,7 @@ COINS = {symbol: symbol.removesuffix("-USD") for symbol in config.COINS}
 API_BASE = os.getenv("ZORO_API_BASE", "http://localhost:8000")
 PLOT_BG  = "#101B17"
 PLOT_BG2 = "#101B17"
-PLOT_FONT = dict(family="Arial, sans-serif", color="#C6D9CC", size=12)
+PLOT_FONT = dict(family="Inter, Segoe UI, Arial, sans-serif", color="#C6D9CC", size=12)
 
 # ── API helpers (live data from trader.py via FastAPI) ────────────────────
 import requests as _req
@@ -123,7 +123,7 @@ def plotly_base(h=380):
 
 # Auto-refresh controls remain native Streamlit widgets.
 with st.sidebar:
-    st.subheader("Terminal settings")
+    st.subheader("Dashboard settings")
     auto_refresh = st.toggle("Auto-refresh (60s)", value=True)
     st.caption("Market cards and scanner status update every minute when enabled.")
     st.caption("Simulated fills only. No real exchange orders are submitted.")
@@ -136,7 +136,10 @@ bot_status = api_status()
 recent_trades, trades_live = api_trades(limit=20)
 now = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
 scanner_status = bot_status.get("scanner_status") if bot_status else None
-st.markdown(hero(scanner_status, now), unsafe_allow_html=True)
+# The cinematic introduction runs once per session, not on every data refresh.
+animate_intro = not st.session_state.get("zoro_intro_seen", False)
+st.markdown(hero(scanner_status, now, animate=animate_intro), unsafe_allow_html=True)
+st.session_state["zoro_intro_seen"] = True
 
 
 _alert_coins = []
@@ -151,7 +154,7 @@ for _sym, _ticker in COINS.items():
 
 if _alert_coins:
     _parts = " &nbsp;·&nbsp; ".join(
-        f'<span style="color:{c}">{flag} <strong>{t}</strong> RSI {r:.1f} → {d} ZONE</span>'
+        f'<span style="color:{c}">{flag} <strong>{t}</strong> RSI {r:.1f} · {d.title()} zone</span>'
         for t, r, d, c, flag in _alert_coins
     )
     st.markdown(f"""
@@ -163,7 +166,7 @@ if _alert_coins:
 # TABS
 # ══════════════════════════════════════════════════════════════════════════════
 t1,t2,t3,t4,t5,t6 = st.tabs([
-    "Overview", "Signals", "Price chart", "Backtest", "Model research", "Explanations & log"
+    "Overview", "Signals", "Price analysis", "Backtesting", "Model research", "Trade log & explanations"
 ])
 
 
@@ -175,13 +178,13 @@ with t1:
     c1.metric("Markets with quotes", f"{len(available_data)} of {len(COINS)}")
     c2.metric("Scanner status", bot_status.get("scanner_status", "Unavailable") if bot_status else "Unavailable")
     c3.metric("Open paper positions", bot_status.get("open_positions", "—") if bot_status else "—")
-    st.subheader("Market watch")
+    st.subheader("Market overview")
     cards = "".join(market_card(ticker, available_data.get(sym), HOUR) for sym, ticker in COINS.items())
     st.markdown(f'<div class="market-grid">{cards}</div>'
-                '<div class="market-note">Prices are the latest available closed hourly candles. '
-                'Mini charts show up to 24 closes, scaled separately per asset.</div>', unsafe_allow_html=True)
+                '<div class="market-note">Latest available hourly candle closes. '
+                'Mini charts show up to 24 closes, scaled independently.</div>', unsafe_allow_html=True)
 
-    st.subheader("Recent prices")
+    st.subheader("Price history")
     if available_data:
         overview_market = st.selectbox(
             "Market", list(COINS), format_func=COINS.get, index=list(COINS).index(default_market),
@@ -216,7 +219,7 @@ with t1:
 # ══════════════════════════════════════════════════════════════════════════════
 with t2:
     # ── Section A: cheap local pre-screen (indicators only, no models) ────────
-    st.markdown('<div class="st2">QUICK SCAN — LOCAL INDICATORS ONLY (RSI / MACD / BB)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">Quick scan · Technical indicators (RSI, MACD, BB)</div>', unsafe_allow_html=True)
     st.caption("Technical gates only; model and sentiment contributions are disabled. Confidence is a rule-based score, not a probability of profit.")
     for sym, ticker in COINS.items():
         sig = run_signal_engine(sym, available_data.get(sym), use_models=False)
@@ -238,7 +241,7 @@ with t2:
         with st.container():
             col_t, col_p, col_d, col_c, col_g = st.columns([0.8, 1.2, 1, 1.5, 5])
             with col_t:
-                st.markdown(f"<div style='font-family:Arial,sans-serif;font-size:0.9rem;color:#ccc;padding-top:10px'>{ticker}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='font-family:var(--sans);font-size:0.9rem;font-weight:650;color:#d8e8dd;padding-top:10px'>{ticker}</div>", unsafe_allow_html=True)
             with col_p:
                 st.markdown(f"<div style='font-family:ui-monospace,Consolas,monospace;font-size:0.88rem;color:#B5C9BC;padding-top:10px'>${price:,.2f}</div>", unsafe_allow_html=True)
             with col_d:
@@ -251,11 +254,11 @@ with t2:
                 </div>""", unsafe_allow_html=True)
             with col_g:
                 g_str = " &nbsp;·&nbsp; ".join(f'<span style="color:#A0B5A9">{escape(str(g))}</span>' for g in gates) if gates else '<span style="color:#A0B5A9">no gates fired</span>'
-                st.markdown(f"<div style='font-family:ui-monospace,Consolas,monospace;font-size:0.7rem;padding-top:11px;line-height:1.5'>{g_str}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='font-family:var(--sans);font-size:0.79rem;padding-top:11px;line-height:1.5'>{g_str}</div>", unsafe_allow_html=True)
             st.markdown("<hr style='border:none;border-top:1px solid #2B4035;margin:0.4rem 0'>", unsafe_allow_html=True)
 
     # ── Section B: the REAL 7-gate engine, on demand per coin ──────────────────
-    st.markdown('<div class="st2">FULL 7-GATE SIGNAL (LIVE — RSI · SMA · MACD · BB · LSTM · FINBERT · RL)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">Decision engine · Seven signal gates</div>', unsafe_allow_html=True)
     st.caption("Request a fresh signal explanation from FastAPI. Enabled models contribute when data is available.")
     sig_col1, sig_col2 = st.columns([1, 3])
     with sig_col1:
@@ -275,7 +278,7 @@ with t2:
             dir_color_f = "#64E6A2" if direction_f == "LONG" else "#FF9392" if direction_f == "SHORT" else "#B5C9BC"
             st.markdown(f"""
             <div class="mc" style="border-top-color:{dir_color_f}">
-                <div class="mc-label">{COINS[full_scan_coin]} — FULL ENGINE RESULT</div>
+                <div class="mc-label">{COINS[full_scan_coin]} · Signal result</div>
                 <div class="mc-value" style="color:{dir_color_f};font-size:1.3rem">{escape(str(direction_f))} @ ${price_f:,.2f} &nbsp;·&nbsp; {int(conf_f)}/100</div>
                 <div class="mc-sub">{" &nbsp;·&nbsp; ".join(escape(str(gate)) for gate in gates_f) if gates_f else "no gates fired"}</div>
             </div>""", unsafe_allow_html=True)
@@ -306,7 +309,7 @@ with t2:
 # TAB 3 — PRICE CHART
 # ══════════════════════════════════════════════════════════════════════════════
 with t3:
-    st.markdown('<div class="st2">PRICE + INDICATORS</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">Price & indicators</div>', unsafe_allow_html=True)
 
     selected = st.selectbox("Coin", list(COINS), format_func=COINS.get,
                             index=list(COINS).index(default_market), key="chart_coin")
@@ -322,12 +325,12 @@ with t3:
 
         sc1,sc2,sc3,sc4,sc5,sc6 = st.columns(6)
         stat_items = [
-            (sc1,"PRICE",f"${price:,.2f}",""),
-            (sc2,"CHANGE",f"{'+' if pct>=0 else ''}{pct:.2f}%","g" if pct>=0 else "r"),
+            (sc1,"Price",f"${price:,.2f}",""),
+            (sc2,"Change",f"{'+' if pct>=0 else ''}{pct:.2f}%","g" if pct>=0 else "r"),
             (sc3,"RSI",f"{rsi:.1f}","r" if rsi>70 else "g" if rsi<30 else ""),
             (sc4,"ATR",f"${atr:.2f}",""),
-            (sc5,"BB POS",f"{bb_pos:.2f}",""),
-            (sc6,"MACD HIST",f"{macd_h:+.4f}","g" if macd_h>0 else "r"),
+            (sc5,"BB position",f"{bb_pos:.2f}",""),
+            (sc6,"MACD hist.",f"{macd_h:+.4f}","g" if macd_h>0 else "r"),
         ]
         for col,(label,val,cls) in zip([sc1,sc2,sc3,sc4,sc5,sc6], [(x[1],x[2],x[3]) for x in stat_items]):
             with col:
@@ -381,7 +384,7 @@ with t3:
 # TAB 4 — BACKTEST
 # ══════════════════════════════════════════════════════════════════════════════
 with t4:
-    st.markdown('<div class="st2">REALIZED PAPER-TRADING P&L</div>', unsafe_allow_html=True)
+    st.markdown('<div class="st2">Realized paper-trading P&L</div>', unsafe_allow_html=True)
     live_bt = api_backtest()
     if live_bt and live_bt.get("coins"):
         st.markdown(f'<span class="live-pill">DATABASE · generated {escape(str(live_bt.get("generated_at", ""))[:19])} UTC</span>', unsafe_allow_html=True)
@@ -457,7 +460,7 @@ with t6:
 
     with col_shap:
         # ── Coin selector ─────────────────────────────────────────────────────
-        st.markdown('<div class="st2">SIGNAL EXPLANATION</div>', unsafe_allow_html=True)
+        st.markdown('<div class="st2">Signal explanation</div>', unsafe_allow_html=True)
         shap_coin = st.selectbox(
             "Explain signal for:", list(COINS.keys()),
             format_func=lambda x: COINS[x],
@@ -479,7 +482,7 @@ with t6:
             dir_color = "#64E6A2" if direction_s == "LONG" else "#FF9392" if direction_s == "SHORT" else "#B5C9BC"
             st.markdown(f"""
             <div class="mc" style="border-top-color:{dir_color}">
-                <div class="mc-label">{shap_coin} — LIVE SIGNAL</div>
+                <div class="mc-label">{shap_coin} · Live signal</div>
                 <div class="mc-value" style="color:{dir_color};font-size:1.3rem">{escape(str(direction_s))} @ ${price_s:,.2f}</div>
                 <div class="mc-sub">CONF {conf_s}/100 &nbsp;·&nbsp; RSI {rsi_s:.1f} &nbsp;·&nbsp; LSTM {lstm_s:.1%} &nbsp;·&nbsp; SENT {sentiment_s:+.3f}</div>
             </div>""", unsafe_allow_html=True)
@@ -529,7 +532,7 @@ with t6:
 
 
     with col_log:
-        st.markdown('<div class="st2">TRADE LOG — ALL COINS</div>', unsafe_allow_html=True)
+        st.markdown('<div class="st2">Trade log · All markets</div>', unsafe_allow_html=True)
 
         trades = recent_trades
 
@@ -553,19 +556,19 @@ with t6:
             with ps1:
                 st.markdown(f"""
                 <div class="mc" style="padding:0.5rem 0.8rem">
-                    <div class="mc-label">RECENT FILLS</div>
+                    <div class="mc-label">Recent fills</div>
                     <div class="mc-value" style="font-size:1.1rem">{_total_trades}</div>
                 </div>""", unsafe_allow_html=True)
             with ps2:
                 st.markdown(f"""
                 <div class="mc" style="padding:0.5rem 0.8rem">
-                    <div class="mc-label">RECENT CLOSED P&L</div>
+                    <div class="mc-label">Recent closed P&L</div>
                     <div class="mc-value {_pnl_color}" style="font-size:1.1rem">{_pnl_sign}${_total_pnl:.2f}</div>
                 </div>""", unsafe_allow_html=True)
             with ps3:
                 st.markdown(f"""
                 <div class="mc" style="padding:0.5rem 0.8rem">
-                    <div class="mc-label">RECENT WIN RATE</div>
+                    <div class="mc-label">Recent win rate</div>
                     <div class="mc-value {'g' if _win_rate>=50 else 'r'}" style="font-size:1.1rem">{_win_rate:.1f}%</div>
                 </div>""", unsafe_allow_html=True)
         if trades:
@@ -598,7 +601,7 @@ with t6:
             st.info("The trade log is currently unavailable.")
 
         if trades:
-            st.markdown('<div class="st2">LAST TRADE — RAW JSON</div>', unsafe_allow_html=True)
+            st.markdown('<div class="st2">Latest trade · Raw JSON</div>', unsafe_allow_html=True)
             st.json(trades[0])
 # ── Auto-refresh trigger (non-blocking — doesn't freeze the UI/dropdowns) ─────
 if auto_refresh:

@@ -20,6 +20,18 @@ class TerminalPresentationTests(TestCase):
             self.assertEqual('scanner-pill good' in markup, state == "recent")
         self.assertIn("&lt;script&gt;", hero(None, "<script>"))
 
+    def test_energy_cut_is_optional_and_decorative(self):
+        animated = hero("recent", "now", animate=True)
+        static = hero("recent", "now", animate=False)
+        self.assertIn('<h1 class="zoro-logo">ZORO</h1>', animated)
+        self.assertIn("Crypto market intelligence", animated)
+        self.assertNotIn("KATANA", animated)
+        self.assertIn('class="hero-reveal" aria-hidden="true"', animated)
+        for part in ("stone-upper", "stone-lower", "energy-trace"):
+            self.assertIn(part, animated)
+            self.assertNotIn(part, static)
+        self.assertIn("Paper trading only", static)
+
     def test_market_cards_display_actual_candle_change(self):
         positive = market_card("BTC", self.frame([100, 102]), HOUR)
         self.assertIn("$102.00", positive)
@@ -41,7 +53,11 @@ class TerminalPresentationTests(TestCase):
     def test_local_artwork_and_accessibility_styles_are_packaged(self):
         self.assertTrue((ASSETS / "terminal-hero.webp").is_file())
         css = terminal_style()
-        self.assertIn("data:image/webp;base64,", css)
+        self.assertTrue((ASSETS / "terminal-obsidian.webp").is_file())
+        self.assertEqual(css.count("data:image/webp;base64,"), 2)
+        self.assertIn("--stone-image", css)
+        self.assertIn("perspective: 850px", css)
+        self.assertIn(".hero-reveal, .hero-reveal *", css)
         self.assertIn("prefers-reduced-motion", css)
         self.assertIn("focus-visible", css)
         self.assertNotIn("fonts.googleapis.com", css)

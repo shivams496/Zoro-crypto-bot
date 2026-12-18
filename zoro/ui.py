@@ -18,29 +18,44 @@ MARKETS = {
 @lru_cache(maxsize=1)
 def terminal_style():
     style = (ASSETS / "terminal.css").read_text(encoding="utf-8")
-    try:
-        artwork = b64encode((ASSETS / "terminal-hero.webp").read_bytes()).decode("ascii")
-    except OSError:
-        artwork = ""
-    if artwork:
-        style += f'\n.zoro-header {{ --hero-image: url("data:image/webp;base64,{artwork}"); }}'
+    for property_name, filename in (
+        ("--hero-image", "terminal-hero.webp"),
+        ("--stone-image", "terminal-obsidian.webp"),
+    ):
+        try:
+            artwork = b64encode((ASSETS / filename).read_bytes()).decode("ascii")
+        except OSError:
+            continue
+        style += f'\n.zoro-header {{ {property_name}: url("data:image/webp;base64,{artwork}"); }}'
     return f"<style>{style}</style>"
 
 
-def hero(scanner_status, now):
+# Decorative CSS geometry only. The text and dashboard remain available throughout.
+REVEAL = """<div class="hero-reveal" aria-hidden="true">
+<div class="reveal-plane">
+<div class="stone-slab stone-upper"><span class="stone-face"></span><span class="stone-edge"></span></div>
+<div class="stone-slab stone-lower"><span class="stone-face"></span><span class="stone-edge"></span></div>
+<div class="energy-trace"><span class="energy-tip"></span></div>
+<div class="energy-flash"></div>
+</div>
+</div>"""
+
+
+def hero(scanner_status, now, *, animate=False):
     status, css = {
         "recent": ("Scanner recent", "good"),
         "degraded": ("Scanner degraded", "warn"),
         "awaiting_data": ("Awaiting scanner data", "warn"),
     }.get(scanner_status, ("Scanner unavailable", "warn"))
+    reveal = REVEAL if animate else ""
     return f"""<section class="zoro-header" aria-label="ZORO paper trading terminal">
-<div>
+{reveal}<div class="hero-copy">
 <div class="hero-kicker"><span class="paper-label">Paper trading only</span>
 <span class="scanner-pill {css}"><span class="status-dot"></span>{status}</span></div>
-<div class="zoro-logo">ZORO</div>
-<div class="zoro-sub">KATANA · Crypto trading terminal</div>
+<h1 class="zoro-logo">ZORO</h1>
+<div class="zoro-sub">Crypto market intelligence</div>
 </div>
-<div class="hero-meta"><span>Yahoo Finance · Closed hourly candles</span><span>{escape(now)}</span></div>
+<div class="hero-meta"><span>Yahoo Finance · Hourly candle closes</span><span>{escape(now)}</span></div>
 </section>"""
 
 

@@ -181,7 +181,12 @@ class ApplicationTests(unittest.TestCase):
             self.assertEqual(self._metric_value(overview, "Scanner status"), "degraded")
             self.assertEqual(len(overview.get("vega_lite_chart")), 1)
             self.assertEqual(overview.dataframe[0].value.iloc[0]["Market"], "BTC-USD")
+            first_hero = next(m.value for m in page.markdown if '<section class="zoro-header"' in m.value)
+            self.assertIn('class="hero-reveal"', first_hero)
             overview.selectbox(key="overview_market").set_value("ETH-USD").run()
+            rerun_hero = next(m.value for m in page.markdown if '<section class="zoro-header"' in m.value)
+            self.assertNotIn('class="hero-reveal"', rerun_hero)
+            self.assertIn("Paper trading only", rerun_hero)
             self.assertIn("ETH candles are currently unavailable", page.tabs[0].info[0].value)
             self.assertEqual(len(page.tabs[0].get("vega_lite_chart")), 0)
 

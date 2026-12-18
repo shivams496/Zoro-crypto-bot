@@ -8,7 +8,7 @@ app_port: 7860
 
 ZORO is a paper-trading and model-evaluation project for BTC, ETH, SOL, BNB and ADA. It uses closed hourly candles from Yahoo Finance to score technical signals and simulate positions, stores fills in SQLite or PostgreSQL, and serves them through FastAPI and a Streamlit dashboard. The scanner never submits exchange orders.
 
-The KATANA terminal has a responsive market-watch layout, locally packaged crypto artwork, and subtle, reduced-motion-aware animations. The mini charts use closed-candle prices, and the paper-trading and scanner-state labels distinguish simulation, healthy scans, and unavailable data.
+The ZORO dashboard has a responsive market overview, original locally packaged crypto artwork, and a short CSS 3D stone-split reveal that runs once per session and respects reduced-motion preferences. The animation requires no external animation library. The mini charts use closed-candle prices, and the paper-trading and scanner-state labels distinguish simulation, healthy scans, and unavailable data.
 
 The seven-gate signal engine combines RSI, SMA trend, MACD histogram, Bollinger Bands, an optional LSTM score, optional FinBERT sentiment and a PPO action or technical fallback. The 0–100 confidence score is a rule-based score. The explanation endpoint reports each gate's signed point contribution. Optional SHAP output describes the LSTM score in a separate field.
 
