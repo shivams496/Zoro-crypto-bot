@@ -20,7 +20,8 @@ from zoro.config import config
 from zoro.data import HOUR, PPO_FEATURES, fetch_crypto_data
 from zoro.signals import run_signal_engine
 from zoro.public_work import MarketWork, WorkBusy
-from zoro.ui import hero, market_card, terminal_style
+from zoro.ui import hero, terminal_style
+from zoro.overview import overview
 
 # NOTE: the live trading scanner runs as its own separate process (trader.py,
 # launched by start.sh) — NOT from here. Do not re-add a live_runner boot call
@@ -64,8 +65,8 @@ LSTM_RESULTS = read_report("lstm-report.json")
 RL_RESULTS = read_report("ppo-report.json")
 COINS = {symbol: symbol.removesuffix("-USD") for symbol in config.COINS}
 API_BASE = os.getenv("ZORO_API_BASE", "http://localhost:8000")
-PLOT_BG  = "#101B17"
-PLOT_BG2 = "#101B17"
+PLOT_BG  = "#101617"
+PLOT_BG2 = "#101617"
 PLOT_FONT = dict(family="Inter, Segoe UI, Arial, sans-serif", color="#C6D9CC", size=12)
 
 # ── API helpers (live data from trader.py via FastAPI) ────────────────────
@@ -129,14 +130,14 @@ def plotly_base(h=380):
                 legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom"),
                 hovermode="x unified",
                 margin=dict(l=12,r=18,t=55,b=35),
-                xaxis=dict(gridcolor="#27392F",showgrid=True,zeroline=False),
-                yaxis=dict(gridcolor="#27392F",showgrid=True,zeroline=False))
+                xaxis=dict(gridcolor="#242e2f",showgrid=True,zeroline=False),
+                yaxis=dict(gridcolor="#242e2f",showgrid=True,zeroline=False))
 
 # Auto-refresh controls remain native Streamlit widgets.
 with st.sidebar:
     st.subheader("Dashboard settings")
     auto_refresh = st.toggle("Auto-refresh (60s)", value=True)
-    st.caption("Market cards and scanner status update every minute when enabled.")
+    st.caption("Market quotes and scanner status update every minute when enabled.")
     st.caption("Simulated fills only. No real exchange orders are submitted.")
 
 # ── RSI Alert banner — shows whichever coin is in signal zone ─────────────────
@@ -159,14 +160,14 @@ for _sym, _ticker in COINS.items():
     if _sym in available_data:
         _rsi = float(_df["RSI"].iloc[-1])
         if _rsi > config.RSI_OVERBOUGHT:
-            _alert_coins.append((_ticker, _rsi, "SHORT", "#FF9392", "🔴"))
+            _alert_coins.append((_ticker, _rsi, "SHORT", "#FF9392"))
         elif _rsi < config.RSI_OVERSOLD:
-            _alert_coins.append((_ticker, _rsi, "LONG", "#64E6A2", "🟢"))
+            _alert_coins.append((_ticker, _rsi, "LONG", "#64E6A2"))
 
 if _alert_coins:
     _parts = " &nbsp;·&nbsp; ".join(
-        f'<span style="color:{c}">{flag} <strong>{t}</strong> RSI {r:.1f} · {d.title()} zone</span>'
-        for t, r, d, c, flag in _alert_coins
+        f'<span style="color:{c}"><strong>{escape(t)}</strong> RSI {r:.1f} · {d.title()} zone</span>'
+        for t, r, d, c in _alert_coins
     )
     st.markdown(f"""
     <div class="rsi-alert">
@@ -177,7 +178,8 @@ if _alert_coins:
 # TABS
 # ══════════════════════════════════════════════════════════════════════════════
 t1,t2,t3,t4,t5,t6 = st.tabs([
-    "Overview", "Signals", "Price analysis", "Backtesting", "Model research", "Trade log & explanations"
+    ":material/grid_view: Overview", ":material/sensors: Signals", ":material/candlestick_chart: Price analysis",
+    ":material/history: Backtesting", ":material/neurology: Model research", ":material/receipt_long: Trade log & explanations"
 ])
 
 
@@ -185,44 +187,40 @@ t1,t2,t3,t4,t5,t6 = st.tabs([
 # TAB 1 — OVERVIEW
 # ══════════════════════════════════════════════════════════════════════════════
 with t1:
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Markets with quotes", f"{len(available_data)} of {len(COINS)}")
-    c2.metric("Scanner status", bot_status.get("scanner_status", "Unavailable") if bot_status else "Unavailable")
-    c3.metric("Open paper positions", bot_status.get("open_positions", "—") if bot_status else "—")
-    st.subheader("Market overview")
-    cards = "".join(market_card(ticker, available_data.get(sym), HOUR) for sym, ticker in COINS.items())
-    st.markdown(f'<div class="market-grid">{cards}</div>'
-                '<div class="market-note">Latest available hourly candle closes. '
-                'Mini charts show up to 24 closes, scaled independently.</div>', unsafe_allow_html=True)
-
-    st.subheader("Price history")
-    if available_data:
-        overview_market = st.selectbox(
-            "Market", list(COINS), format_func=COINS.get, index=list(COINS).index(default_market),
-            key="overview_market",
-        )
-        overview_frame = available_data.get(overview_market)
-        if overview_frame is not None:
-            closes = overview_frame["Close"].tail(24).rename("Close (USD)")
-            closes.index = closes.index + HOUR
-            st.line_chart(closes, x_label="Candle close (UTC)", y_label="Price (USD)", height=290, color="#64E6A2")
+    overview(COINS, available_data, recent_trades, trades_live, bot_status)
+    with st.expander("Data details · scanner, hourly closes and trade table"):
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Markets with quotes", f"{len(available_data)} of {len(COINS)}")
+        c2.metric("Scanner status", bot_status.get("scanner_status", "Unavailable") if bot_status else "Unavailable")
+        c3.metric("Open paper positions", bot_status.get("open_positions", "—") if bot_status else "—")
+        st.subheader("Price history")
+        if available_data:
+            overview_market = st.selectbox(
+                "Market", list(COINS), format_func=COINS.get, index=list(COINS).index(default_market),
+                key="overview_market",
+            )
+            overview_frame = available_data.get(overview_market)
+            if overview_frame is not None:
+                closes = overview_frame["Close"].tail(24).rename("Close (USD)")
+                closes.index = closes.index + HOUR
+                st.line_chart(closes, x_label="Candle close (UTC)", y_label="Price (USD)", height=290, color="#64E6A2")
+            else:
+                st.info(f"{COINS[overview_market]} candles are currently unavailable. Choose another market above.")
         else:
-            st.info(f"{COINS[overview_market]} candles are currently unavailable. Choose another market above.")
-    else:
-        st.info("Hourly price data is currently unavailable for all tracked markets.")
+            st.info("Hourly price data is currently unavailable for all tracked markets.")
 
-    st.subheader("Recent paper trades")
-    if recent_trades:
-        rows = [{"Time (UTC)": trade.get("timestamp"), "Market": trade.get("symbol"),
-                 "Action": trade.get("action"), "Fill price (USD)": trade.get("price"),
-                 "Realized P&L (USD)": trade.get("pnl")} for trade in recent_trades[:5]]
-        if not trades_live:
-            st.caption("Showing the local snapshot while the trade API is unavailable.")
-        st.dataframe(rows, hide_index=True)
-    elif trades_live:
-        st.info("No paper trades have been recorded in the current database.")
-    else:
-        st.info("The trade log is currently unavailable.")
+        st.subheader("Recent paper trades")
+        if recent_trades:
+            rows = [{"Time (UTC)": trade.get("timestamp"), "Market": trade.get("symbol"),
+                     "Action": trade.get("action"), "Fill price (USD)": trade.get("price"),
+                     "Realized P&L (USD)": trade.get("pnl")} for trade in recent_trades[:5]]
+            if not trades_live:
+                st.caption("Showing the local snapshot while the trade API is unavailable.")
+            st.dataframe(rows, hide_index=True)
+        elif trades_live:
+            st.info("No paper trades have been recorded in the current database.")
+        else:
+            st.info("The trade log is currently unavailable.")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -382,12 +380,12 @@ with t3:
         layout = plotly_base(520)
         layout.update(xaxis_rangeslider_visible=False, legend=dict(orientation="h", x=0, y=1.03, yanchor="bottom"))
         fig.update_layout(**layout)
-        fig.update_yaxes(title_text="USD", gridcolor="#27392F", showgrid=True, row=1, col=1)
-        fig.update_yaxes(title_text="RSI", gridcolor="#27392F", showgrid=True, range=[0,100], row=2, col=1)
-        fig.update_yaxes(title_text="MACD", gridcolor="#27392F", showgrid=True, row=3, col=1)
+        fig.update_yaxes(title_text="USD", gridcolor="#242e2f", showgrid=True, row=1, col=1)
+        fig.update_yaxes(title_text="RSI", gridcolor="#242e2f", showgrid=True, range=[0,100], row=2, col=1)
+        fig.update_yaxes(title_text="MACD", gridcolor="#242e2f", showgrid=True, row=3, col=1)
         fig.update_xaxes(title_text="Candle open (UTC)", row=3, col=1)
         for i in range(1,4):
-            fig.update_xaxes(gridcolor="#27392F", showgrid=True, row=i, col=1)
+            fig.update_xaxes(gridcolor="#242e2f", showgrid=True, row=i, col=1)
 
         st.plotly_chart(fig, width="stretch", theme=None)
     else:

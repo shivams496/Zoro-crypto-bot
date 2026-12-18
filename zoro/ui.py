@@ -50,12 +50,14 @@ def hero(scanner_status, now, *, animate=False):
     reveal = REVEAL if animate else ""
     return f"""<section class="zoro-header" aria-label="ZORO paper trading terminal">
 {reveal}<div class="hero-copy">
-<div class="hero-kicker"><span class="paper-label">Paper trading only</span>
-<span class="scanner-pill {css}"><span class="status-dot"></span>{status}</span></div>
-<h1 class="zoro-logo">ZORO</h1>
+<div class="wordmark"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" fill="currentColor">
+<path d="M9 6H55L44 16H3ZM43 18L16 44H4L31 18ZM13 47H50L45 55H3Z" transform="translate(0 -2)"/>
+<path d="M0 33L50 23L4 37Z" opacity=".88"/></svg><h1 class="zoro-logo">ZORO</h1></div>
 <div class="zoro-sub">Crypto market intelligence</div>
+<div class="hero-kicker"><span class="paper-label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM8 12l3 3 5-6"/></svg>Paper trading only</span>
+<span class="scanner-pill {css}"><span class="status-dot"></span>{status}</span></div>
 </div>
-<div class="hero-meta"><span>Yahoo Finance · Hourly candle closes</span><span>{escape(now)}</span></div>
+<div class="hero-meta"><span>{escape(now)}</span></div>
 </section>"""
 
 

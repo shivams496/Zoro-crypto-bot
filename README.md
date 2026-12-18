@@ -8,7 +8,9 @@ app_port: 7860
 
 ZORO is a paper-trading and model-evaluation project for BTC, ETH, SOL, BNB and ADA. It uses closed hourly candles from Yahoo Finance to score technical signals and simulate positions, stores fills in SQLite or PostgreSQL, and serves them through FastAPI and a Streamlit dashboard. The scanner never submits exchange orders.
 
-The ZORO dashboard has a responsive market overview, original locally packaged crypto artwork, and a short CSS 3D stone-split reveal that runs once per session and respects reduced-motion preferences. The animation requires no external animation library. The mini charts use closed-candle prices, and the paper-trading and scanner-state labels distinguish simulation, healthy scans, and unavailable data.
+The dark dashboard pairs an interactive hourly chart with a five-asset watchlist. Pick a coin, switch between line and candle views, or use the arrow keys on the chart to inspect closes in UTC. The chart shows up to two weeks of candles. The watchlist compares one-hour or 24-hour changes independently of the main chart. A dash indicates missing data. The Overview tab also includes a scanner summary, recent paper fills and an expandable data table. The artwork and chart code ship with the app. The introductory animation runs once per session and respects reduced-motion preferences.
+
+For a dashboard-only session, use `streamlit run dashboard.py` after installing the base requirements. This reads market data and any available API or snapshot records without starting the paper scanner.
 
 The seven-gate signal engine combines RSI, SMA trend, MACD histogram, Bollinger Bands, an optional LSTM score, optional FinBERT sentiment and a PPO action or technical fallback. The 0–100 confidence score is a rule-based score. The explanation endpoint reports each gate's signed point contribution. Optional SHAP output describes the LSTM score in a separate field.
 

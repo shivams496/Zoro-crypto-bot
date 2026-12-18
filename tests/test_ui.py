@@ -61,3 +61,23 @@ class TerminalPresentationTests(TestCase):
         self.assertIn("prefers-reduced-motion", css)
         self.assertIn("focus-visible", css)
         self.assertNotIn("fonts.googleapis.com", css)
+
+
+class InteractiveMarketTests(TestCase):
+    def test_time_range_and_missing_markets(self):
+        from zoro.overview import market_rows
+        frame = pd.DataFrame({"Close": range(1, 401)}, index=pd.date_range(
+            "2026-01-01", periods=400, freq="h", tz="UTC"))
+        btc, eth = market_rows({"ETH-USD": "ETH", "BTC-USD": "BTC"}, {"BTC-USD": frame})
+        self.assertEqual(btc["ticker"], "BTC")
+        self.assertEqual(len(btc["bars"]), 337)
+        self.assertEqual(btc["bars"][-1], [int((frame.index[-1] + HOUR).timestamp()),
+                                          None, None, None, 400, None])
+        self.assertEqual(eth["bars"], [])
+
+    def test_invalid_quotes_never_become_zero_or_bridge_a_gap(self):
+        from zoro.overview import market_rows
+        for value in (float('nan'), float('inf'), -1, 0):
+            frame = pd.DataFrame({"Close": [90, 100, value, 120]}, index=pd.date_range(
+                "2026-01-01", periods=4, freq="h", tz="UTC"))
+            self.assertEqual(market_rows({"BTC-USD": "BTC"}, {"BTC-USD": frame})[0]["bars"], [])
