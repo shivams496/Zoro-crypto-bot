@@ -64,6 +64,9 @@ class Config:
     TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
     GMAIL_ADDRESS    = os.getenv("GMAIL_ADDRESS", "")
     GMAIL_APP_PW     = os.getenv("GMAIL_APP_PASSWORD", "")
+    RESEND_API_KEY   = os.getenv("RESEND_API_KEY", "").strip()
+    EMAIL_PROVIDER   = os.getenv("ZORO_EMAIL_PROVIDER", "resend" if RESEND_API_KEY else "smtp").strip().lower()
+    EMAIL_FROM       = os.getenv("ZORO_EMAIL_FROM", "ZORO <onboarding@resend.dev>").strip()
 
 
 # Module-level singleton — import this everywhere

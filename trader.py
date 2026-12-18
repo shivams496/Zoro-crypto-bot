@@ -114,7 +114,7 @@ def run_loop(stop: Event | None = None):
                     subject = f"ZORO {trade['action']} — {symbol}"
                     message = signal_message(symbol, result.direction, result.price,
                                              result.confidence, result.gates, result.stop_loss)
-                    send_telegram(message)
+                send_telegram(message)
                 send_email(subject, unescape(message.replace("<b>", "").replace("</b>", "")))
                 _save_log()
             except Exception as exc:

@@ -25,6 +25,31 @@ bash start.sh
 
 Open [Streamlit](http://localhost:7860) or [FastAPI docs](http://localhost:8000/docs). The scanner checks each asset every minute and commits at most one decision per closed candle. It skips expired candles after outages and reconciles the current open position at the next fresh observed close. SQLite stores signals, closed fills and open-position history in `zoro_live.db`. Telegram and email delivery are optional and use variables documented in [`.env.example`](.env.example). Keep real credentials in your local `.env` or secret manager. Never commit them.
 
+### Hosted alerts (Hugging Face Spaces)
+
+Gmail SMTP uses port 465, which is not available under the Spaces networking policy.
+Use an HTTPS email provider instead. For personal testing, create a free Resend
+account using the same email as `GMAIL_ADDRESS`, create a sending-only API key,
+and add it as the private `RESEND_API_KEY` Space secret. ZORO automatically selects
+Resend when the key is present; `ZORO_EMAIL_PROVIDER=resend` can also select it explicitly.
+The default sender is the Resend testing address, restricted to the email associated
+with the account. For regular production sending, set `ZORO_EMAIL_FROM` to an address
+on a verified sending domain. No Gmail app password is needed for Resend.
+
+- Set `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `GMAIL_ADDRESS`, and `RESEND_API_KEY`
+  as **private** secrets, not public variables.
+- Set the temporary variable `ZORO_ALERT_TEST=both` to send one clearly labeled
+  test notification per channel on container startup. Remove it after receiving the
+  tests; otherwise restarts will repeat the test. The test does not create any trades.
+- For local diagnostics, run `python -m zoro.alerts both` with private environment
+  configuration. A successful test records provider acceptance, not inbox delivery.
+  No public HTTP or dashboard endpoint can trigger this diagnostic.
+- Entry and close alerts are sent after a committed paper fill. Delivery is best-effort;
+  failed requests are logged without credentials, response bodies or recipient addresses.
+  The app does not retry ambiguous sends or send alerts for every scanned candle.
+- Free Spaces may sleep when idle, so notifications are not guaranteed 24/7.
+
+
 For PostgreSQL, set `POSTGRES_PASSWORD` in the shell or local `.env` and run `docker compose up --build`. Compose publishes the API and dashboard on loopback and keeps PostgreSQL on its private network. It uses named volumes for the DB and the JSON snapshot. When reusing an existing database volume, supply its existing password. The base Docker image runs the same three processes as the local launcher.
 
 | API route | Response |
