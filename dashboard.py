@@ -172,7 +172,7 @@ if _alert_coins:
         for t, r, d, c in _alert_coins
     )
     st.markdown(f"""
-    <div class="rsi-alert">
+    <div class="rsi-alert" role="region" aria-label="RSI watch zones" tabindex="0">
         <strong>RSI watch zones</strong> &nbsp;·&nbsp; {_parts}
     </div>""", unsafe_allow_html=True)
 
@@ -181,7 +181,7 @@ if _alert_coins:
 # ══════════════════════════════════════════════════════════════════════════════
 t1,t2,t3,t4,t5,t6 = st.tabs([
     ":material/grid_view: Overview", ":material/sensors: Signals", ":material/candlestick_chart: Price analysis",
-    ":material/history: Backtesting", ":material/neurology: Model research", ":material/receipt_long: Trade log & explanations"
+    ":material/history: Backtesting", ":material/neurology: Model research", ":material/receipt_long: Trade log"
 ])
 
 

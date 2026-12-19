@@ -506,8 +506,47 @@
     c.restore();
   }
 
-  function play() {
-    if (doc.querySelector("#zoro-cinema") || motion.matches) return;
+  // A Space can embed the app in an iframe as tall as the entire dashboard.
+  // Use the intersection with the outer screen, even across different origins.
+  const probe = doc.createElement("div");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText =
+    "position:fixed;inset:0;pointer-events:none;visibility:hidden";
+  doc.body.append(probe);
+  let observer,
+    session,
+    pending = !motion.matches;
+  function measure(rect) {
+    const width = Math.floor(rect.width),
+      height = Math.floor(rect.height);
+    if (!width || !height) return;
+    if (height >= 160 && (rect.top < 1 || !root.dataset.zoroHeight)) {
+      root.style.setProperty("--zoro-screen", height + "px");
+      root.dataset.zoroHeight =
+        height < 600 ? "short" : height < 785 ? "compact" : "tall";
+    }
+    // Avoid starting in a hidden tab or the tiny initial loading frame.
+    if (
+      pending &&
+      !doc.hidden &&
+      height >= Math.min(210, innerHeight) &&
+      width >= 220
+    ) {
+      pending = false;
+      play(rect);
+    }
+    session?.fit(rect);
+  }
+  function refresh() {
+    if (observer) {
+      observer.unobserve(probe);
+      observer.observe(probe);
+    } else {
+      measure(probe.getBoundingClientRect());
+    }
+  }
+  function play(rect) {
+    if (session) return;
     const dialog = doc.createElement("dialog");
     dialog.id = "zoro-cinema";
     dialog.setAttribute("aria-label", "ZORO opening animation");
@@ -518,24 +557,34 @@
     skip.textContent = "Skip intro  ↗";
     dialog.append(canvas, skip);
     doc.body.append(dialog);
-    let timer, frame, paint, started;
+    let timer, frame, paint, started, sample, size;
     const finish = () => {
       clearTimeout(timer);
+      clearInterval(sample);
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
       motion.removeEventListener("change", finish);
       if (dialog.open) dialog.close();
       dialog.remove();
+      session = null;
     };
-    function resize() {
+    function fit(box) {
+      const width = Math.floor(box.width),
+        height = Math.floor(box.height);
+      dialog.style.top = Math.ceil(box.top) + "px";
+      dialog.style.left = Math.ceil(box.left) + "px";
+      dialog.style.width = width + "px";
+      dialog.style.height = height + "px";
+      const key = width + "x" + height;
+      if (key === size) return;
+      size = key;
       const density = Math.min(
         devicePixelRatio || 1,
         2,
-        1580 / innerWidth,
-        1450 / innerHeight,
+        1580 / width,
+        1450 / height,
       );
-      canvas.width = Math.round(innerWidth * density);
-      canvas.height = Math.round(innerHeight * density);
+      canvas.width = Math.max(1, Math.round(width * density));
+      canvas.height = Math.max(1, Math.round(height * density));
       paint = getScene(canvas.width, canvas.height);
     }
     function tick(now) {
@@ -549,18 +598,33 @@
       timer = setTimeout(finish, 4800);
       skip.onclick = finish;
       dialog.oncancel = finish;
-      resize();
+      session = { fit };
+      // Size before opening. Browser focus on Skip must not scroll the parent.
+      fit(rect);
       paint(canvas.getContext("2d"), 0);
       dialog.showModal();
       motion.addEventListener("change", finish);
-      window.addEventListener("resize", resize);
+      // Scrolling the host may change the visible offset without changing area.
+      if (window !== window.top) sample = setInterval(refresh, 140);
       frame = requestAnimationFrame(tick);
     } catch {
       finish();
     }
   }
   doc.addEventListener("click", (e) => {
-    if (e.target.closest?.(".zoro-replay")) play();
+    if (!e.target.closest?.(".zoro-replay") || session) return;
+    pending = true;
+    refresh();
   });
-  if (!motion.matches) play();
+  if ("IntersectionObserver" in window) {
+    observer = new IntersectionObserver(
+      ([entry]) => measure(entry.intersectionRect),
+      {
+        threshold: Array.from({ length: 201 }, (_, i) => i / 200),
+      },
+    );
+  }
+  doc.addEventListener("visibilitychange", refresh);
+  window.addEventListener("resize", refresh);
+  refresh();
 })();

@@ -238,8 +238,7 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
 .stButton > button:hover { background: #24533a; color: #fff; border-color: var(--green); }
 @media (max-width: 1150px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-    .block-container { padding: 3.7rem 1rem 2rem; }
-    .zoro-header { min-height:205px; border-radius:13px; padding:20px; }
+    .zoro-header { border-radius:13px; }
     .zoro-header::after { background:linear-gradient(90deg,#07110ef9,#07110e85 50%, transparent 80%), linear-gradient(transparent 48%, #080c0dd9); }
     .zoro-header::before { background-position:48% 50%; background-size:cover; }
     .wordmark { gap:8px; }
@@ -266,20 +265,7 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {
     .coin-card:hover { transform: none; }
 }
 
-@media (min-width:761px) and (max-width:1000px) {
-    .zoro-header::before { background-size:cover; }
-    .zoro-header::after { background:linear-gradient(90deg,#0c1313 5%,#0c1313c9 34%,transparent 63%); }
-}
-@media (max-width:390px) {
-    .hero-kicker { gap:6px; }
-    .paper-label,.scanner-pill { font-size:10px; }
-    .zoro-header { padding:18px 12px 31px; }
-    .hero-meta { left:12px; }
-}
-.zoro-header { margin-bottom:12px; }
-.rsi-alert { margin-bottom:8px; padding:7px 14px; }
 .stTabs [role="tablist"] { gap:clamp(13px,2vw,36px) !important; }
-.stTabs [role="tab"] { min-height:48px; }
 .stTabs [role="tab"] p { font-size:15px !important; }
 
 /* Full-screen intro owns the top layer only during playback. */
@@ -296,7 +282,7 @@ html[data-zoro-opening] .zoro-replay:hover,#zoro-cinema button:hover {
     border-color:var(--green); color:var(--green); background:#08281e;
 }
 #zoro-cinema {
-    position:fixed; inset:0; margin:0; padding:0; border:none;
+    position:fixed; inset:auto; margin:0; padding:0; border:none; box-sizing:border-box;
     width:100vw; max-width:none; height:100dvh; max-height:none;
     background:transparent; overflow:hidden; outline:none;
 }
@@ -308,5 +294,73 @@ html[data-zoro-opening] .zoro-replay:hover,#zoro-cinema button:hover {
     html[data-zoro-opening] .zoro-replay { top:9px; right:9px; font-size:11px; padding:7px 9px; }
 }
 @media (prefers-reduced-motion:reduce) {
-    html[data-zoro-opening] .zoro-replay,#zoro-cinema { display:none; }
+    .zoro-replay { transition:none; }
+}
+
+/* Budget the first screen using the visible part of the Space. */
+[data-testid="stMainBlockContainer"].block-container {
+    padding: 48px clamp(12px,3vw,48px) 2rem;
+}
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap: 5px; }
+[data-testid="stHeader"], [data-testid="stToolbar"] { height: 48px; }
+.zoro-header { margin-bottom: 14px; min-height:clamp(156px,calc(var(--zoro-screen,100dvh) * .215),220px); padding:18px 30px; }
+.zoro-header::before { background-size:min(84%, calc(var(--zoro-screen,100dvh) * 1.16)) auto; }
+.zoro-header::after { background:linear-gradient(90deg,#0c1313 10%,#0c1313cc 26%,transparent 61%); }
+.zoro-header .zoro-logo { font-size:clamp(36px,3.6vw,56px); }
+.wordmark svg { width:clamp(38px,3.8vw,56px); height:auto; }
+.zoro-sub { margin:4px 0 12px; font-size:1rem; }
+.rsi-alert { white-space:nowrap; overflow-x:auto; scrollbar-width:thin; margin:0 0 14px; padding:6px 12px; font-size:13px; }
+.stTabs [role="tab"] { min-height:43px; }
+.stTabs [role="tabpanel"] { padding-top:14px; }
+html:not([data-zoro-height=tall]) .zoro-header {
+    min-height:clamp(108px,calc(var(--zoro-screen,100dvh) * .19),150px);
+    padding:8px 22px;
+}
+html:not([data-zoro-height=tall]) .zoro-header .zoro-logo { font-size:36px; }
+html:not([data-zoro-height=tall]) .wordmark svg { width:37px; }
+html:not([data-zoro-height=tall]) .zoro-sub { font-size:14px; margin:3px 0 8px; }
+html:not([data-zoro-height=tall]) .stTabs [role="tabpanel"] { padding-top:10px; }
+html:not([data-zoro-height=tall]) .stTabs [role="tab"] { min-height:39px; }
+@media (max-width:1100px) {
+    .stTabs [role=tablist] { gap:10px!important; justify-content:space-between; }
+    .stTabs [role=tab] p { font-size:13px!important; }
+}
+@media (max-width:900px) {
+    .stTabs [role=tablist] { display:grid!important; grid-template-columns:repeat(3, minmax(0,1fr)); gap:0 3px!important; height:auto!important; }
+    .stTabs [role=tab] { width:100%; max-width:100%; min-width:0; justify-content:center; height:38px!important; min-height:36px!important; padding:0!important; }
+    .stTabs [role=tab] p { font-size:12px!important; }
+    .stTabs [role=tab][aria-selected=true] { background:#153029!important; border-radius:7px; }
+    .zoro-header::before { background-size:cover; background-position:40% 55%; }
+}
+@media (max-width:760px) {
+    [data-testid="stMainBlockContainer"].block-container { padding:44px 12px 1.5rem; }
+    html[data-zoro-opening] .zoro-header { min-height:clamp(124px,calc(var(--zoro-screen,100dvh) * .195),162px); padding:10px 14px 26px; }
+    html[data-zoro-opening] .zoro-header .zoro-logo { font-size:27px; }
+    html[data-zoro-opening] .wordmark svg { width:27px; height:29px; }
+    html[data-zoro-opening] .zoro-sub { font-size:12px; max-width:none; margin:2px 0 9px; }
+    .hero-meta { bottom:7px; left:14px; font-size:10px; }
+    .hero-kicker { gap:9px; }
+    .paper-label, .scanner-pill { font-size:10.5px; }
+    .scanner-pill { text-shadow:0 1px 4px black; }
+    .paper-label { padding:3px 5px; }
+    .zoro-header::before { background-position:22% 55%; }
+    .zoro-header::after { background:linear-gradient(90deg,#07110ef5,#07110ebd 45%,transparent 75%),linear-gradient(transparent 55%,#06110edd); }
+    html[data-zoro-opening] .zoro-replay { top:7px; right:7px; padding:6px 8px; }
+    .rsi-alert { padding:5px 9px; font-size:12px; }
+}
+@media (max-width:600px) {
+    .stTabs [role=tab] p span[role=img] { display:none!important; }
+    .stTabs [role=tab] p { font-size:12px!important; line-height:1.2; }
+    html[data-zoro-height=short] .zoro-header { min-height:100px; padding-block:5px 22px; }
+    html[data-zoro-height=short] .zoro-sub { margin:0 0 4px; }
+    html[data-zoro-height=short] .hero-meta { bottom:3px; }
+    html[data-zoro-height=short] .stTabs [role=tab] { height:36px!important; }
+    html[data-zoro-height=short] .stTabs [role=tabpanel] { padding-top:5px; }
+}
+@media (max-width:360px) {
+    html[data-zoro-opening] .zoro-header { padding-left:10px; padding-right:8px; }
+    .hero-meta { left:10px; }
+    .hero-kicker { gap:5px; }
+    .paper-label, .scanner-pill { font-size:10px; }
+    .stTabs [role=tab] p { font-size:11px!important; }
 }
